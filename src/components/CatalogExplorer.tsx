@@ -34,7 +34,7 @@ function StatusIcons({ mastered, bookmarked }: { mastered: boolean; bookmarked: 
     <>
       {bookmarked && (
         <Bookmark
-          className="size-3.5 shrink-0 fill-pop-pink text-foreground"
+          className="size-3.5 shrink-0 fill-foreground text-foreground"
           aria-label="Bookmarked"
         />
       )}
@@ -132,7 +132,7 @@ export function CatalogExplorer({ items, stages }: CatalogExplorerProps) {
         <div className="space-y-1">
           <p className="eyebrow">Full index</p>
           <h2 id="catalog-heading" className="display-heading text-2xl text-foreground sm:text-3xl">
-            All 121 techniques
+            All {items.length} techniques
           </h2>
           <p className="text-sm text-muted-foreground">
             Filter by stage, discipline, level, tool, or your saved study progress.
@@ -260,7 +260,7 @@ export function CatalogExplorer({ items, stages }: CatalogExplorerProps) {
           <p className="mt-2 text-sm text-muted-foreground">
             Try a broader keyword or reset your active filters.
           </p>
-          <button type="button" onClick={clearFilters} className="btn btn-pop btn-sm mt-5">
+          <button type="button" onClick={clearFilters} className="btn btn-primary btn-sm mt-5">
             Show all {items.length}
           </button>
         </div>

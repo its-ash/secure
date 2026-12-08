@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { STAGES, getTechniquesByStage } from "@/data/curriculum";
+import { STAGES, TOTAL_STAGES, TOTAL_TECHNIQUES, getTechniquesByStage } from "@/data/curriculum";
 import { getStageGuide } from "@/data/learning";
 import { StageProgressPill } from "@/components/StageProgressPill";
 import { StagePlaybookIndex } from "@/components/StagePlaybookIndex";
@@ -15,29 +15,36 @@ export const metadata: Metadata = {
 
 const pad = (n: number) => String(n).padStart(3, "0");
 
-const STAGE_TILE_COLORS = [
-  "bg-pop-pink text-on-pop",
-  "bg-pop-yellow text-on-pop",
-  "bg-pop-coral text-on-dark-pop",
-  "bg-pop-blue text-on-dark-pop",
-  "bg-pop-teal text-on-dark-pop",
-  "bg-pop-stone text-foreground",
-  "bg-pop-yellow text-on-pop",
-  "bg-pop-blue text-on-dark-pop",
-  "bg-pop-pink text-on-pop",
+const STAGE_DOT_COLORS = [
+  "#f1e05a",
+  "#dea584",
+  "#3572A5",
+  "#4ade80",
+  "#38bdf8",
+  "#c084fc",
+  "#f87171",
+  "#fb923c",
+  "#2dd4bf",
+  "#a78bfa",
 ];
 
 export default function StagesIndexPage() {
   return (
     <div className="w-full">
-      <header className="border-b border-border-strong bg-surface">
-        <div className="mx-auto max-w-5xl space-y-4 px-4 py-12 sm:px-6 sm:py-14 lg:px-8">
+      <header className="relative overflow-hidden border-b border-border-subtle bg-canvas">
+        <div className="grid-fade pointer-events-none absolute inset-0" aria-hidden="true" />
+        <div className="relative mx-auto max-w-5xl space-y-4 px-4 py-12 sm:px-6 sm:py-14 lg:px-8">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="tag-flat bg-pop-pink text-on-pop">Curriculum</span>
-            <span className="badge badge-neutral tabular-nums">9 stages · 121 playbooks</span>
+            <span className="tag-flat">
+              <span className="size-2 rounded-full bg-live" aria-hidden="true" />
+              curriculum
+            </span>
+            <span className="badge badge-neutral tabular-nums">
+              {TOTAL_STAGES} stages · {TOTAL_TECHNIQUES} playbooks
+            </span>
           </div>
           <h1 className="editorial-caps text-4xl text-foreground sm:text-5xl">
-            Nine progressive stages
+            Progressive stages
           </h1>
           <p className="max-w-[60ch] text-base leading-relaxed text-pretty text-muted-foreground">
             Work through them in order to build trust-boundary intuition, or jump into one domain
@@ -58,16 +65,19 @@ export default function StagesIndexPage() {
               defensive: techs.filter((t) => t.type === "Defensive").length,
               both: techs.filter((t) => t.type === "Both").length,
             };
-            const tileColor = STAGE_TILE_COLORS[idx % STAGE_TILE_COLORS.length];
+            const dotColor = STAGE_DOT_COLORS[idx % STAGE_DOT_COLORS.length];
             const guide = getStageGuide(stage.id);
 
             return (
               <li key={stage.id}>
                 <article className="card card-link grid grid-cols-1 gap-5 bg-surface p-6 sm:grid-cols-[4rem_minmax(0,1fr)] sm:gap-6">
-                  <span
-                    className={`flex size-12 shrink-0 items-center justify-center rounded-control font-display text-2xl font-extrabold tabular-nums ${tileColor}`}
-                  >
+                  <span className="relative flex size-12 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface-tint font-mono text-xl font-bold text-foreground tabular-nums">
                     {String(stage.id).padStart(2, "0")}
+                    <span
+                      className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-surface"
+                      style={{ backgroundColor: dotColor }}
+                      aria-hidden="true"
+                    />
                   </span>
 
                   <div className="space-y-4">
@@ -93,7 +103,7 @@ export default function StagesIndexPage() {
                     </p>
 
                     {guide && (
-                      <div className="rounded-control border border-border-strong bg-canvas px-4 py-3">
+                      <div className="rounded-xl border border-border-subtle bg-canvas px-4 py-3">
                         <p className="font-mono text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
                           What breaks here
                         </p>

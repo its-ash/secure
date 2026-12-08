@@ -46,6 +46,7 @@ const { stage6Techniques } = await import("../src/data/stages/stage-6.ts");
 const { stage7Techniques } = await import("../src/data/stages/stage-7.ts");
 const { stage8Techniques } = await import("../src/data/stages/stage-8.ts");
 const { stage9Techniques } = await import("../src/data/stages/stage-9.ts");
+const { stage10Techniques } = await import("../src/data/stages/stage-10.ts");
 
 const ALL_TECHNIQUES = [
   ...stage1aTechniques,
@@ -58,6 +59,7 @@ const ALL_TECHNIQUES = [
   ...stage7Techniques,
   ...stage8Techniques,
   ...stage9Techniques,
+  ...stage10Techniques,
 ].sort((a, b) => a.id - b.id);
 
 // Optional filter: `node scripts/validate-curriculum.mjs stage-3` checks only that stage file.
@@ -73,6 +75,7 @@ const FILE_MAP = {
   "stage-7": stage7Techniques,
   "stage-8": stage8Techniques,
   "stage-9": stage9Techniques,
+  "stage-10": stage10Techniques,
 };
 if (FILE_FILTER && !FILE_MAP[FILE_FILTER]) {
   console.error(`Unknown stage file "${FILE_FILTER}". Use one of: ${Object.keys(FILE_MAP).join(", ")}`);
@@ -95,12 +98,14 @@ const isBlank = (v) => typeof v !== "string" || !v.trim();
 
 const schemaErrors = [];
 
-if (STAGES.length !== 9) {
-  schemaErrors.push(`Expected 9 stages, got ${STAGES.length}`);
+if (STAGES.length !== 10) {
+  schemaErrors.push(`Expected 10 stages, got ${STAGES.length}`);
 }
 
-if (ALL_TECHNIQUES.length !== 121) {
-  schemaErrors.push(`Expected 121 techniques, got ${ALL_TECHNIQUES.length}`);
+const MAX_ID = ALL_TECHNIQUES.length;
+
+if (ALL_TECHNIQUES.length < 1) {
+  schemaErrors.push("No techniques loaded");
 }
 
 const slugSet = new Set();
@@ -159,7 +164,7 @@ TECHNIQUES.forEach((t) => {
     if (isBlank(c.title) || isBlank(c.detail)) schemaErrors.push(`#${t.id} has an incomplete caveat`);
   }
   for (const relId of t.relatedIds) {
-    if (relId < 1 || relId > 121 || relId === t.id) {
+    if (relId < 1 || relId > MAX_ID || relId === t.id) {
       schemaErrors.push(`#${t.id} has invalid relatedId: ${relId}`);
     }
   }

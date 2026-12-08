@@ -1,5 +1,5 @@
 import type { CatalogItem, Stage, Technique } from "@/types/curriculum";
-import { ROADMAP_PHASES, STAGES } from "@/data/stages-meta";
+import { ROADMAP_PHASES, ROADMAP_PHASE_COUNT, ROADMAP_TOTAL_MONTHS, STAGES } from "@/data/stages-meta";
 import { stage1aTechniques } from "@/data/stages/stage-1a";
 import { stage1bTechniques } from "@/data/stages/stage-1b";
 import { stage2Techniques } from "@/data/stages/stage-2";
@@ -10,8 +10,9 @@ import { stage6Techniques } from "@/data/stages/stage-6";
 import { stage7Techniques } from "@/data/stages/stage-7";
 import { stage8Techniques } from "@/data/stages/stage-8";
 import { stage9Techniques } from "@/data/stages/stage-9";
+import { stage10Techniques } from "@/data/stages/stage-10";
 
-export { ROADMAP_PHASES, STAGES };
+export { ROADMAP_PHASE_COUNT, ROADMAP_PHASES, ROADMAP_TOTAL_MONTHS, STAGES };
 
 export const TECHNIQUES: Technique[] = [
   ...stage1aTechniques,
@@ -24,6 +25,7 @@ export const TECHNIQUES: Technique[] = [
   ...stage7Techniques,
   ...stage8Techniques,
   ...stage9Techniques,
+  ...stage10Techniques,
 ].toSorted((a, b) => a.id - b.id);
 
 const stageByIdMap = new Map<number, Stage>(STAGES.map((s) => [s.id, s]));
@@ -64,6 +66,13 @@ export function getAdjacentTechniques(id: number): {
 export function getFirstTechniqueSlug(): string {
   return TECHNIQUES[0]?.slug ?? "01-sql-injection";
 }
+
+export const TOTAL_TECHNIQUES = TECHNIQUES.length;
+
+export const TOTAL_STAGES = STAGES.length;
+
+/** Highest technique id, used to validate persisted progress without a magic number. */
+export const MAX_TECHNIQUE_ID = TECHNIQUES.at(-1)?.id ?? TOTAL_TECHNIQUES;
 
 export function getCatalogItems(): CatalogItem[] {
   return TECHNIQUES.map((t) => ({

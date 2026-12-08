@@ -1,4 +1,4 @@
-# SecMastery 121 - Cybersecurity Learning Platform
+# SecMastery 126 - Cybersecurity Learning Platform
 
 ## Stack
 - Next.js 16 (App Router, static export `output: 'export'`, `trailingSlash: true`)

@@ -145,6 +145,22 @@ export const STAGES: Stage[] = [
       "OWASP MCP01-10 & MITRE ATLAS",
     ],
   },
+  {
+    id: 10,
+    slug: "stage-10-adversary-tradecraft",
+    shortTitle: "Adversary Tradecraft",
+    title: "Adversary Tradecraft: Persistence, Evasion, C2 and Phishing Operations",
+    overview:
+      "Execute and detect the operator tradecraft that sits between a first foothold and full domain compromise: autostart persistence, process injection and sensor evasion, command and control design, adversary-in-the-middle phishing, and file inclusion exploitation.",
+    contextNote:
+      "Real intrusions are lost in the post-exploitation and initial-access phases, not in the CVE. Ransomware affiliates, initial access brokers, and nation-state operators all rely on autostart registration, signed-process injection, jittered C2 beaconing, and session-token theft, so a curriculum that teaches only the vulnerability leaves the largest detection surface unexamined.",
+    techniqueRange: [122, 126],
+    keyFrameworks: [
+      "MITRE ATT&CK: Persistence, Defense Evasion, C2, Initial Access",
+      "MITRE D3FEND",
+      "NIST SP 800-63B-4 & CISA Phishing-Resistant MFA",
+    ],
+  },
 ];
 
 export const ROADMAP_PHASES: RoadmapPhase[] = [
@@ -268,4 +284,42 @@ export const ROADMAP_PHASES: RoadmapPhase[] = [
     milestoneDeliverable:
       "Run a full automated red-team suite against a local RAG + MCP agent, quantify baseline ASR, and reduce ASR via pre-retrieval ACLs, HITL gates, and gateway pinning.",
   },
+  {
+    id: "phase-5",
+    months: "Months 9-10",
+    title: "Adversary Tradecraft & Detection Engineering",
+    stageIds: [10],
+    summary:
+      "Close the gap between knowing a vulnerability and operating an intrusion: build persistence, evade endpoint telemetry, design covert channels, phish through a reverse proxy, and then detect each one from the artifacts it cannot avoid.",
+    goals: [
+      "Register benign persistence across Run keys, scheduled tasks, services, WMI subscriptions, systemd, and cron, then detect each class from a declarative autostart allowlist.",
+      "Measure what userland-hooking EDR actually catches by comparing a benign injection with and without unhooking, then add kernel-callback and memory-scan detections.",
+      "Stand up a lab redirector and jittered implant, and tune periodicity, byte-ratio, DNS entropy, and JA4 detections against known-good SaaS polling traffic.",
+      "Demonstrate AiTM session-cookie replay in a lab tenant, then prove FIDO2 authentication strength, token protection, and device-code blocking defeat it.",
+      "Reproduce traversal, wrapper-based source disclosure, and upload poisoning against a lab include endpoint, then close the class with a constant file map and open_basedir.",
+    ],
+    freeLabs: [
+      {
+        name: "Atomic Red Team + Sysmon + Sigma",
+        focus: "Run T1053, T1055, and T1071 atomic tests and validate one detection rule per technique against your own telemetry.",
+      },
+      {
+        name: "Sliver / RITA / Zeek Beacon Lab",
+        focus: "Jittered C2 against a local redirector, scored for periodicity and byte-ratio regularity from flow records.",
+      },
+      {
+        name: "DVWA + PHP Lab Include Endpoint",
+        focus: "Traversal, php://filter chains, and upload poisoning, verified against a constant-map fix and open_basedir.",
+      },
+    ],
+    milestoneDeliverable:
+      "Deliver a purple-team report where five operator techniques are each executed in a lab and paired with a detection rule that fires on the execution and stays quiet on the allowlisted benign baseline.",
+  },
 ];
+
+/** Phase count and total length derived from the roadmap itself, so copy never drifts. */
+export const ROADMAP_PHASE_COUNT = ROADMAP_PHASES.length;
+
+export const ROADMAP_TOTAL_MONTHS = Number(
+  ROADMAP_PHASES.at(-1)?.months.match(/(\d+)\s*$/)?.[1] ?? 0,
+);

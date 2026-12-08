@@ -30,19 +30,19 @@ const COLUMNS: Array<{
     type: "Offensive",
     heading: "Offensive",
     subtitle: "Exploit mechanics, discovery, and adversary emulation.",
-    headerBg: "bg-pop-coral text-on-dark-pop",
+    headerBg: "bg-surface-tint text-offensive",
   },
   {
     type: "Defensive",
     heading: "Defensive",
     subtitle: "Guardrails, kernel enforcement, and detection engineering.",
-    headerBg: "bg-pop-teal text-on-dark-pop",
+    headerBg: "bg-surface-tint text-defensive",
   },
   {
     type: "Both",
     heading: "Dual-use",
     subtitle: "Traffic inspection, binary and graph auditing, purple teaming.",
-    headerBg: "bg-pop-yellow text-on-pop",
+    headerBg: "bg-surface-tint text-both",
   },
 ];
 

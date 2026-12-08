@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { getCatalogItems } from "@/data/curriculum";
+import { getCatalogItems, TOTAL_TECHNIQUES } from "@/data/curriculum";
 import { MatrixExplorer } from "@/components/MatrixExplorer";
 import { RoleGuideCards } from "@/components/RoleGuideCards";
 
 export const metadata: Metadata = {
   title: "Framework & Dual-Use Matrix",
   description:
-    "Explore all 121 cybersecurity techniques grouped by Offensive, Defensive, and Dual-Use roles and filtered across OWASP, MITRE, NIST, and CISA baselines.",
+    `Explore all ${TOTAL_TECHNIQUES} cybersecurity techniques grouped by Offensive, Defensive, and Dual-Use roles and filtered across OWASP, MITRE, NIST, and CISA baselines.`,
 };
 
 export default function MatrixPage() {
@@ -16,10 +16,14 @@ export default function MatrixPage() {
 
   return (
     <div className="w-full">
-      <header className="border-b border-border-strong bg-surface">
-        <div className="mx-auto max-w-7xl space-y-4 px-4 py-12 sm:px-6 sm:py-14 lg:px-8">
+      <header className="relative overflow-hidden border-b border-border-subtle bg-canvas">
+        <div className="grid-fade pointer-events-none absolute inset-0" aria-hidden="true" />
+        <div className="relative mx-auto max-w-7xl space-y-4 px-4 py-12 sm:px-6 sm:py-14 lg:px-8">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="tag-flat bg-pop-blue text-on-dark-pop">Matrix</span>
+            <span className="tag-flat">
+              <span className="size-2 rounded-full bg-live" aria-hidden="true" />
+              matrix
+            </span>
             <span className="badge badge-neutral">Offensive · Defensive · Dual-use</span>
           </div>
           <h1 className="editorial-caps text-4xl text-foreground sm:text-5xl">

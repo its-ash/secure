@@ -4,14 +4,7 @@ import { REAL_WORLD_CASES } from "@/data/learning";
 import { getStageById, getTechniqueById } from "@/data/curriculum";
 import { ProseText } from "@/components/ProseText";
 
-const CASE_TONES = [
-  "bg-pop-pink text-on-pop",
-  "bg-pop-yellow text-on-pop",
-  "bg-pop-teal text-on-dark-pop",
-  "bg-pop-blue text-on-dark-pop",
-  "bg-pop-coral text-on-dark-pop",
-  "bg-pop-stone text-foreground",
-];
+const CASE_DOTS = ["#f87171", "#f1e05a", "#4ade80", "#38bdf8", "#fb923c", "#c084fc"];
 
 /**
  * Landing-page incident library: the failure modes behind each stage, told as
@@ -48,17 +41,22 @@ export function RealWorldCases({ limit }: { limit?: number }) {
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {cases.map((incident, idx) => {
           const stage = getStageById(incident.stageId);
-          const tone = CASE_TONES[idx % CASE_TONES.length];
+          const dotColor = CASE_DOTS[idx % CASE_DOTS.length];
           return (
             <li key={incident.id} className="card flex flex-col gap-3 overflow-hidden bg-surface">
-              <div
-                className={`flex items-center justify-between gap-2 border-b border-border-strong px-4 py-2 ${tone}`}
-              >
-                <span className="font-mono text-xs font-bold tabular-nums">{incident.year}</span>
+              <div className="flex items-center justify-between gap-2 border-b border-border-subtle bg-surface-tint px-4 py-2.5">
+                <span className="inline-flex items-center gap-2 font-mono text-xs font-bold text-foreground tabular-nums">
+                  <span
+                    className="size-2 rounded-full"
+                    style={{ backgroundColor: dotColor }}
+                    aria-hidden="true"
+                  />
+                  {incident.year}
+                </span>
                 {stage && (
                   <Link
                     href={`/stages/${stage.slug}/`}
-                    className="font-mono text-[11px] font-bold uppercase underline underline-offset-2"
+                    className="font-mono text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
                   >
                     Stage {stage.id}
                   </Link>

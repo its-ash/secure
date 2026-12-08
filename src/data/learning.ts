@@ -397,6 +397,36 @@ export const STAGE_GUIDES: StageLearningGuide[] = [
         "Prompt injection is a data-versus-instruction confusion problem, and no prompt reliably separates them. Containment is architectural: least-privilege tools, pre-retrieval authorization, egress control, and human approval for irreversible actions.",
     },
   },
+  {
+    stageId: 10,
+    threatInOneLine:
+      "An operator who already has a foothold registers durable execution, hides inside trusted processes, tunnels tasking past egress controls, and steals a live session, so the compromise outlives every patch and password reset.",
+    implement: [
+      "Inventory autostart as a finite set of extension points (Run keys, tasks, services, WMI subscriptions, systemd, cron, identity objects) and diff every host against a version-controlled allowlist.",
+      "Deploy kernel-callback and memory-scanning telemetry alongside userland hooks, and require WDAC plus the vulnerable driver blocklist so injection has no trusted signed host to borrow.",
+      "Score egress by behaviour rather than destination: inter-arrival and byte-size coefficient of variation, DNS label entropy, and JA4 fingerprint versus claimed user-agent.",
+      "Enforce phishing-resistant authentication strength (FIDO2/passkeys), token protection, short session lifetimes, and blocks on device-code and legacy client types.",
+      "Never construct an include, require, or template path from request data; resolve through a constant map and confine file access with open_basedir and a non-executable upload directory.",
+    ],
+    prevent: [
+      "Treat HKCU write access as equivalent to code execution at logon, and keep identity writes (certificate enrollment, federated credentials, app secrets) inside the same privileged-change process as host changes.",
+      "Assume userland hooks will be removed: keep high-severity verdicts dependent on kernel callbacks, ETW Threat-Intelligence, and memory scanning.",
+      "Do not rely on domain or IP reputation alone, because domain fronting and legitimate-service abuse place the controller behind a reputable provider.",
+      "Require dual approval and strong identity verification for MFA factor reset and re-enrolment, since the recovery workflow is the weakest authentication path.",
+      "Move uploads outside the document root without execute permission, and review framework-level view and partial selection as file inclusion.",
+    ],
+    detect: [
+      "New autostart registrations, WMI filter-to-consumer bindings, and writes to systemd, cron, ld.so.preload, or authorized_keys outside a change window.",
+      "Cross-process access with executable rights against browser or credential processes, and unbacked executable memory regions inside them.",
+      "Destinations with low inter-arrival and size variance, or session cookies reused from a different IP, ASN, or user-agent than the one that authenticated.",
+      "Requests carrying traversal sequences or php://, data://, and phar:// wrappers, and the web server process reading configuration or session files.",
+    ],
+    misconception: {
+      title: "Endpoint and email controls already cover this",
+      detail:
+        "Controls are evaluated against known behaviour, and every technique in this stage is a legitimate feature used abnormally: the Task Scheduler, WMI, the identity provider, and the include statement all work exactly as designed. Coverage comes from baselining the legitimate mechanism and alerting on change, not from blocking the feature.",
+    },
+  },
 ];
 
 export interface RealWorldCase {
@@ -761,6 +791,32 @@ export const REAL_WORLD_CASES: RealWorldCase[] = [
       "Payment authorization relied on voice and video recognition, with no out-of-band verification and no dual-approval gate for a large transfer.",
     lesson:
       "Presence is no longer proof of identity. Technique #121 covers out-of-band verification, device attestation, and workflow controls that survive impersonation.",
+  },
+  {
+    id: "scattered-spider-aitm-2024",
+    title: "Scattered Spider: adversary-in-the-middle phishing and session theft",
+    year: 2024,
+    stageId: 10,
+    techniqueIds: [125, 122],
+    whatHappened:
+      "A financially motivated group proxied victim logins through lookalike domains to capture live session cookies, defeated push-based MFA without any credential forgery, then registered persistence and moved to ransomware across casino and retail estates.",
+    rootCause:
+      "Authentication was not origin-bound, so a session captured through a reverse proxy remained valid elsewhere, and helpdesk factor resets removed MFA entirely for targeted accounts.",
+    lesson:
+      "Stealing a session is easier than stealing a password. Techniques #125 and #122 cover phishing-resistant authentication strength, token protection, and the autostart registrations an operator adds immediately after entry.",
+  },
+  {
+    id: "wannacry-eternalblue-2017",
+    title: "WannaCry: a worm that needed no operator",
+    year: 2017,
+    stageId: 10,
+    techniqueIds: [123, 122],
+    whatHappened:
+      "Self-propagating ransomware spread across unpatched SMBv1 hosts in hours, encrypting systems in more than one hundred and fifty countries and disrupting hospitals and manufacturers.",
+    rootCause:
+      "A remotely exploitable SMBv1 flaw remained unpatched on internet-adjacent and flat internal networks, and no egress or behavioural control limited the worm's lateral reach.",
+    lesson:
+      "Tradecraft does not require a human operator. Techniques #123 and #122 cover the execution and autostart mechanisms that determine how far and how persistently an intrusion spreads.",
   },
 ];
 

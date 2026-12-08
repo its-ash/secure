@@ -103,7 +103,7 @@ export function SearchDialog({
         if (e.target === dialogRef.current) onClose();
       }}
       aria-label="Search techniques"
-      className="search-modal mx-auto mt-[10vh] w-[min(calc(100vw-2rem),42rem)] overflow-hidden rounded-[1.25rem] border-[1.25px] border-border-ink bg-surface-elevated p-0 text-foreground shadow-[var(--shadow-brutal-lg)]"
+      className="search-modal mx-auto mt-[10vh] w-[min(calc(100vw-2rem),42rem)] overflow-hidden rounded-2xl border border-border-strong bg-surface-elevated p-0 text-foreground shadow-[var(--shadow-elevated)]"
     >
       <div className="flex items-center gap-3 border-b border-border-subtle bg-surface px-5">
         <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -121,7 +121,7 @@ export function SearchDialog({
             setActiveIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search 121 playbooks by topic, tool, CWE, OWASP, or ID..."
+          placeholder={`Search ${items.length} playbooks by topic, tool, CWE, OWASP, or ID...`}
           className="h-14 w-full bg-transparent text-[15px] font-medium text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
         <kbd className="kbd shrink-0">Esc</kbd>
@@ -153,13 +153,13 @@ export function SearchDialog({
                     onMouseMove={() => idx !== activeIndex && setActiveIndex(idx)}
                     className={`flex cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 transition-colors duration-100 ${
                       selected
-                        ? "bg-pop-blue text-on-dark-pop"
-                        : "bg-transparent hover:bg-surface"
+                        ? "bg-ink-solid text-ink-foreground"
+                        : "bg-transparent hover:bg-surface-tint"
                     }`}
                   >
                     <span
                       className={`w-10 shrink-0 font-mono text-xs font-semibold tabular-nums ${
-                        selected ? "text-on-dark-pop/85" : "text-muted-foreground"
+                        selected ? "text-ink-foreground/80" : "text-muted-foreground"
                       }`}
                     >
                       #{String(item.id).padStart(3, "0")}
@@ -167,14 +167,14 @@ export function SearchDialog({
                     <div className="min-w-0 flex-1">
                       <p
                         className={`truncate text-sm font-semibold ${
-                          selected ? "text-on-dark-pop" : "text-foreground"
+                          selected ? "text-ink-foreground" : "text-foreground"
                         }`}
                       >
                         {item.title}
                       </p>
                       <p
                         className={`truncate text-xs ${
-                          selected ? "text-on-dark-pop/80" : "text-muted-foreground"
+                          selected ? "text-ink-foreground/75" : "text-muted-foreground"
                         }`}
                       >
                         Stage {item.stageId} · {item.difficulty}
@@ -185,7 +185,7 @@ export function SearchDialog({
                     </span>
                     <CornerDownLeft
                       className={`size-3.5 shrink-0 ${
-                        selected ? "text-on-dark-pop opacity-100" : "opacity-0"
+                        selected ? "text-ink-foreground opacity-100" : "opacity-0"
                       }`}
                       aria-hidden="true"
                     />

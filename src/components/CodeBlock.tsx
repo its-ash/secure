@@ -52,7 +52,7 @@ export function CodeBlock({
         <div className="flex min-w-0 items-center gap-2.5">
           <span
             className={`size-2 shrink-0 rounded-full ${
-              variantTone === "attack" ? "bg-pop-coral" : "bg-pop-teal"
+              variantTone === "attack" ? "bg-offensive" : "bg-defensive"
             }`}
             aria-hidden="true"
           />

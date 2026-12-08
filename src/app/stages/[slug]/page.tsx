@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { STAGES, getStageBySlug, getTechniquesByStage } from "@/data/curriculum";
+import { STAGES, ROADMAP_TOTAL_MONTHS, getStageBySlug, getTechniquesByStage } from "@/data/curriculum";
 import { StageProgressPill } from "@/components/StageProgressPill";
 import { StageTechniqueList } from "@/components/StageTechniqueList";
 import { StageLearningPanel } from "@/components/StageLearningPanel";
@@ -59,8 +59,9 @@ export default async function StageDetailPage({
 
   return (
     <div className="w-full">
-      <header className="border-b border-border-strong bg-surface">
-        <div className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+      <header className="relative overflow-hidden border-b border-border-subtle bg-canvas">
+        <div className="grid-fade pointer-events-none absolute inset-0" aria-hidden="true" />
+        <div className="relative mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
           <nav
             aria-label="Breadcrumb"
             className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
@@ -74,10 +75,11 @@ export default async function StageDetailPage({
 
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="tag-flat bg-pop-pink text-on-pop tabular-nums">
+              <span className="tag-flat tabular-nums">
+                <span className="size-2 rounded-full bg-live" aria-hidden="true" />
                 Stage {stage.id}
               </span>
-              <span className="tag-flat bg-pop-yellow text-on-pop tabular-nums">
+              <span className="badge badge-neutral tabular-nums">
                 #{pad(startId)} to #{pad(endId)}
               </span>
             </div>
@@ -124,7 +126,7 @@ export default async function StageDetailPage({
               <span className="text-muted-foreground tabular-nums">({stageTechs.length})</span>
             </h2>
             {stageTechs[0] && (
-              <Link href={`/techniques/${stageTechs[0].slug}/`} className="btn btn-pop btn-sm">
+              <Link href={`/techniques/${stageTechs[0].slug}/`} className="btn btn-primary btn-sm">
                 <span>Start with #{pad(stageTechs[0].id)}</span>
                 <ArrowUpRight className="size-4" aria-hidden="true" />
               </Link>
@@ -175,13 +177,15 @@ export default async function StageDetailPage({
           ) : (
             <Link
               href="/roadmap/"
-              className="group card card-link flex items-center gap-3 bg-pop-yellow p-4 text-right text-on-pop"
+              className="group card card-link flex items-center gap-3 bg-ink-solid p-4 text-right text-ink-foreground"
             >
               <div className="min-w-0 flex-1">
                 <p className="font-mono text-xs font-bold uppercase opacity-80">
                   Finished the stages?
                 </p>
-                <p className="truncate text-sm font-bold">Open the 8-month roadmap</p>
+                <p className="truncate text-sm font-bold">
+                  Open the {ROADMAP_TOTAL_MONTHS}-month roadmap
+                </p>
               </div>
               <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
             </Link>

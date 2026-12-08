@@ -36,7 +36,7 @@ export function StageTechniqueList({ items }: { items: StageTechniqueRow[] }) {
                   <span>{tech.title}</span>
                   {bookmarked && (
                     <Bookmark
-                      className="size-3.5 shrink-0 fill-pop-pink text-foreground"
+                      className="size-3.5 shrink-0 fill-foreground text-foreground"
                       aria-label="Bookmarked"
                     />
                   )}

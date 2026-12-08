@@ -1,17 +1,6 @@
 import { PLAYBOOK_ANATOMY, STUDY_LOOP } from "@/data/learning";
+import { TOTAL_TECHNIQUES } from "@/data/curriculum";
 import { ProseText } from "@/components/ProseText";
-
-const PART_TONES = [
-  "bg-pop-pink text-on-pop",
-  "bg-pop-yellow text-on-pop",
-  "bg-pop-blue text-on-dark-pop",
-  "bg-pop-teal text-on-dark-pop",
-  "bg-pop-coral text-on-dark-pop",
-  "bg-pop-stone text-foreground",
-  "bg-pop-yellow text-on-pop",
-  "bg-pop-blue text-on-dark-pop",
-  "bg-pop-pink text-on-pop",
-];
 
 /**
  * Explains what a playbook contains and how to work through one, so a first
@@ -28,25 +17,23 @@ export function LearningMethod() {
           What every playbook teaches
         </h2>
         <p className="text-sm leading-relaxed font-medium text-pretty text-muted-foreground sm:text-base">
-          Each of the 121 entries uses the same nine-part structure, so you always know where to
+          Each of the {TOTAL_TECHNIQUES} entries uses the same {PLAYBOOK_ANATOMY.length}-part structure, so you always know where to
           find the mechanism, the exploitable code, the hardened rewrite, the caveat that breaks a
           naive fix, the edge case that bypasses it, and the telemetry that catches it.
         </p>
       </div>
 
       <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {PLAYBOOK_ANATOMY.map((part, idx) => (
+        {PLAYBOOK_ANATOMY.map((part) => (
           <li key={part.title} className="card flex flex-col gap-3 bg-surface p-5">
             <div className="flex items-center gap-3">
               <span
-                className={`flex size-8 shrink-0 items-center justify-center rounded-control font-mono text-xs font-bold tabular-nums ${
-                  PART_TONES[idx % PART_TONES.length]
-                }`}
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface-tint font-mono text-xs font-bold text-foreground tabular-nums"
                 aria-hidden="true"
               >
                 {part.label}
               </span>
-              <h3 className="display-heading text-lg text-foreground">{part.title}</h3>
+              <h3 className="display-heading text-base text-foreground">{part.title}</h3>
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground">
               <ProseText text={part.detail} />
@@ -56,11 +43,11 @@ export function LearningMethod() {
       </ol>
 
       <div className="card overflow-hidden bg-surface">
-        <div className="border-b border-border-strong bg-pop-yellow px-5 py-3.5 text-on-pop">
-          <h3 className="font-display text-base font-extrabold tracking-wide uppercase">
+        <div className="border-b border-border-subtle bg-surface-tint px-5 py-3.5">
+          <h3 className="font-mono text-sm font-bold tracking-wide text-foreground uppercase">
             The study loop
           </h3>
-          <p className="text-xs font-medium text-on-pop/85">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Reading alone does not build the recall you need during a real review.
           </p>
         </div>
@@ -68,7 +55,7 @@ export function LearningMethod() {
           {STUDY_LOOP.map((step, idx) => (
             <li key={step.title} className="flex items-start gap-4 px-5 py-4">
               <span
-                className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-border-strong bg-canvas font-mono text-xs font-bold text-foreground tabular-nums"
+                className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-ink-solid font-mono text-xs font-bold text-ink-foreground tabular-nums"
                 aria-hidden="true"
               >
                 {idx + 1}

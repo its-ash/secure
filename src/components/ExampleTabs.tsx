@@ -19,8 +19,8 @@ interface ExampleTabsProps {
 type ViewMode = "attack" | "defense" | "split";
 
 const TABS: Array<{ value: ViewMode; label: string; dot?: string; desktopOnly?: boolean }> = [
-  { value: "attack", label: "Vulnerable", dot: "bg-pop-coral" },
-  { value: "defense", label: "Hardened", dot: "bg-pop-teal" },
+  { value: "attack", label: "Vulnerable", dot: "bg-offensive" },
+  { value: "defense", label: "Hardened", dot: "bg-defensive" },
   { value: "split", label: "Side by side", desktopOnly: true },
 ];
 

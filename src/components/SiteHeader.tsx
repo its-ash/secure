@@ -10,11 +10,10 @@ import { SearchDialog } from "@/components/SearchDialog";
 import { useProgress } from "@/lib/progress";
 
 const NAV_LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/stages/", label: "Stages" },
-  { href: "/roadmap/", label: "Roadmap" },
-  { href: "/matrix/", label: "Matrix" },
-  { href: "/cases/", label: "Cases" },
+  { href: "/stages/", label: "stages" },
+  { href: "/roadmap/", label: "roadmap" },
+  { href: "/matrix/", label: "matrix" },
+  { href: "/cases/", label: "cases" },
 ];
 
 const isTypingTarget = (el: Element | null) =>
@@ -25,6 +24,7 @@ const isTypingTarget = (el: Element | null) =>
     el.isContentEditable);
 
 export function SiteHeader({ searchItems }: { searchItems: CatalogItem[] }) {
+  const TOTAL_TECHNIQUES = String(searchItems.length);
   const pathname = usePathname();
   const [searchOpen, setSearchOpen] = useState(false);
   const [initialSearchQuery, setInitialSearchQuery] = useState("");
@@ -69,91 +69,102 @@ export function SiteHeader({ searchItems }: { searchItems: CatalogItem[] }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full rounded-none border-b border-border-subtle bg-canvas/95 backdrop-blur-md">
-        <div className="flex h-[var(--header-height)] w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          {/* Brand matching reference MUSIC APP [BETA] */}
+      <header className="sticky top-0 z-50 w-full rounded-none border-b border-border-subtle bg-canvas/90 backdrop-blur">
+        <div className="mx-auto flex h-[var(--header-height)] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-8">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2 text-foreground transition-opacity duration-150 hover:opacity-80"
+            className="flex shrink-0 items-center gap-2.5 text-foreground transition-opacity hover:opacity-85"
           >
-            <span className="font-display text-xl font-extrabold tracking-tight uppercase sm:text-2xl">
-              SecMastery
+            <span className="flex size-8 items-center justify-center rounded-xl bg-ink-solid font-mono text-sm font-extrabold text-ink-foreground">
+              &gt;_
             </span>
-            <span className="-translate-y-1 -rotate-6 rounded-md bg-ink-solid px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-ink-foreground uppercase tabular-nums">
-              121
+            <span className="font-mono text-lg font-bold tracking-tight">
+              sec<span className="text-muted-foreground">://</span>
             </span>
           </Link>
 
-          {/* Clean primary nav */}
-          <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
-            {NAV_LINKS.map((link) => {
-              const active = isActive(link.href);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`inline-flex h-9 items-center rounded-full px-3.5 text-sm font-semibold transition-colors duration-150 ${
-                    active
-                      ? "bg-pop-blue text-on-dark-pop"
-                      : "text-muted-foreground hover:bg-surface-muted hover:text-foreground"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Pill Search Bar + Theme + Progress badge */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setInitialSearchQuery("");
-                setSearchOpen(true);
-              }}
-              aria-label="Search 121 techniques"
-              className="flex h-10 cursor-pointer items-center justify-between gap-3 rounded-full border-[1.25px] border-border-ink bg-surface px-3.5 text-sm text-muted-foreground transition-colors duration-150 hover:border-pop-blue hover:text-foreground sm:w-56 lg:w-64"
-            >
-              <span className="hidden truncate text-xs font-medium sm:inline">
-                Search playbooks...
+          <button
+            type="button"
+            onClick={() => {
+              setInitialSearchQuery("");
+              setSearchOpen(true);
+            }}
+            aria-label={`Search ${TOTAL_TECHNIQUES} techniques`}
+            className="hidden max-w-md flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface-tint px-4 py-2 text-left transition hover:border-border-strong hover:bg-surface-tint-hover md:flex"
+          >
+            <span className="flex min-w-0 items-center gap-2.5">
+              <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="truncate font-mono text-xs text-muted-foreground">
+                xss, kerberos, ebpf, mcp…
               </span>
-              <span className="flex items-center gap-1.5">
-                <kbd className="kbd hidden lg:inline-flex">⌘K</kbd>
-                <Search className="size-4 shrink-0 text-foreground" aria-hidden="true" />
-              </span>
-            </button>
+            </span>
+            <kbd className="kbd shrink-0">⌘K</kbd>
+          </button>
 
-            <ThemeToggle />
+          <div className="flex items-center gap-2 sm:gap-5">
+            <nav aria-label="Primary" className="hidden items-center gap-5 lg:flex">
+              {NAV_LINKS.map((link) => {
+                const active = isActive(link.href);
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`font-mono text-sm transition ${
+                      active
+                        ? "font-semibold text-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
+            </nav>
 
-            <Link
-              href={startHref}
-              title={
-                masteredCount > 0
-                  ? `${masteredCount}/121 mastered — continue reading`
-                  : "Start reading playbook #001"
-              }
-              className="hidden h-10 items-center gap-1.5 rounded-full border-[1.25px] border-border-ink bg-pop-lavender px-3 text-xs font-bold text-on-pop tabular-nums transition-transform duration-150 hover:-translate-y-0.5 sm:inline-flex"
-            >
-              <span>{masteredCount > 0 ? `${masteredCount}/121` : "Start"}</span>
-              <ArrowUpRight className="size-3.5" aria-hidden="true" />
-            </Link>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setInitialSearchQuery("");
+                  setSearchOpen(true);
+                }}
+                aria-label={`Search ${TOTAL_TECHNIQUES} techniques`}
+                className="btn-square md:hidden"
+              >
+                <Search className="size-4" aria-hidden="true" />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-expanded={menuOpen}
-              aria-controls="mobile-nav"
-              aria-label="Toggle navigation menu"
-              className="btn-circle md:hidden"
-            >
-              {menuOpen ? (
-                <X className="size-4" aria-hidden="true" />
-              ) : (
-                <Menu className="size-4" aria-hidden="true" />
-              )}
-            </button>
+              <ThemeToggle />
+
+              <Link
+                href={startHref}
+                title={
+                  masteredCount > 0
+                    ? `${masteredCount}/${TOTAL_TECHNIQUES} mastered: continue reading`
+                    : "Start reading playbook #001"
+                }
+                className="hidden h-9 items-center gap-1.5 rounded-xl bg-ink-solid px-3.5 font-mono text-xs font-semibold text-ink-foreground tabular-nums transition hover:opacity-90 sm:inline-flex"
+              >
+                <span>{masteredCount > 0 ? `${masteredCount}/${TOTAL_TECHNIQUES}` : "start"}</span>
+                <ArrowUpRight className="size-3.5" aria-hidden="true" />
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-expanded={menuOpen}
+                aria-controls="mobile-nav"
+                aria-label="Toggle navigation menu"
+                className="btn-square lg:hidden"
+              >
+                {menuOpen ? (
+                  <X className="size-4" aria-hidden="true" />
+                ) : (
+                  <Menu className="size-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -161,9 +172,21 @@ export function SiteHeader({ searchItems }: { searchItems: CatalogItem[] }) {
           <nav
             id="mobile-nav"
             aria-label="Mobile navigation"
-            className="border-t border-border-subtle bg-surface px-4 py-4 md:hidden"
+            className="border-t border-border-subtle bg-surface px-4 py-4 lg:hidden"
           >
             <div className="flex flex-col gap-1.5">
+              <Link
+                href="/"
+                aria-current={isActive("/") ? "page" : undefined}
+                onClick={() => setMenuOpen(false)}
+                className={`flex h-10 items-center rounded-xl px-3.5 font-mono text-sm ${
+                  isActive("/")
+                    ? "bg-ink-solid font-semibold text-ink-foreground"
+                    : "text-muted-foreground hover:bg-surface-tint hover:text-foreground"
+                }`}
+              >
+                home
+              </Link>
               {NAV_LINKS.map((link) => {
                 const active = isActive(link.href);
                 return (
@@ -172,10 +195,10 @@ export function SiteHeader({ searchItems }: { searchItems: CatalogItem[] }) {
                     href={link.href}
                     aria-current={active ? "page" : undefined}
                     onClick={() => setMenuOpen(false)}
-                    className={`flex h-11 items-center rounded-full px-4 text-sm font-semibold ${
+                    className={`flex h-10 items-center rounded-xl px-3.5 font-mono text-sm ${
                       active
-                        ? "bg-pop-blue text-on-dark-pop"
-                        : "text-foreground hover:bg-surface-muted"
+                        ? "bg-ink-solid font-semibold text-ink-foreground"
+                        : "text-muted-foreground hover:bg-surface-tint hover:text-foreground"
                     }`}
                   >
                     {link.label}
@@ -187,7 +210,7 @@ export function SiteHeader({ searchItems }: { searchItems: CatalogItem[] }) {
                 onClick={() => setMenuOpen(false)}
                 className="btn btn-primary mt-2 w-full justify-between"
               >
-                <span>{masteredCount > 0 ? "Continue reading" : "Start reading"}</span>
+                <span>{masteredCount > 0 ? "continue reading" : "start #001"}</span>
                 <ArrowUpRight className="size-4" aria-hidden="true" />
               </Link>
             </div>

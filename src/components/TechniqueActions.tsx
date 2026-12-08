@@ -18,7 +18,7 @@ export function TechniqueActions({ techniqueId }: { techniqueId: number }) {
         title="Mark as mastered (m)"
         className={`btn btn-sm ${
           mastered
-            ? "!border-pop-teal !bg-pop-teal !text-on-dark-pop"
+            ? "!border-defensive !bg-defensive-soft !text-defensive"
             : "btn-secondary"
         }`}
       >
@@ -70,7 +70,7 @@ export function VerificationChecklist({
                   type="checkbox"
                   checked={checked}
                   onChange={() => toggleStep(techniqueId, idx)}
-                  className="mt-1.5 size-4 shrink-0 accent-pop-blue"
+                  className="mt-1.5 size-4 shrink-0 accent-foreground"
                 />
                 <span
                   className={`reader-prose min-w-0 flex-1 transition-colors duration-150 ${

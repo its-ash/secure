@@ -198,7 +198,7 @@ export default async function TechniqueDetailPage({
           )}
         </header>
 
-        {/* Mental model — pure calm prose */}
+        {/* Mental model: pure calm prose */}
         <section id="mental-model" tabIndex={-1} className="scroll-mt-24 space-y-5 outline-none">
           <h2 className={H2}>Mental model</h2>
           <p className="reader-prose text-foreground">
@@ -281,7 +281,7 @@ export default async function TechniqueDetailPage({
           </div>
         </section>
 
-        {/* Real-world caveats — clean scannable typography */}
+        {/* Real-world caveats: clean scannable typography */}
         <section id="caveats" tabIndex={-1} className={SECTION}>
           <h2 className={H2}>Real-world caveats</h2>
           <ul className="divide-y divide-border-subtle">
@@ -298,7 +298,7 @@ export default async function TechniqueDetailPage({
 
         <EdgeCaseList edgeCases={tech.edgeCases} />
 
-        {/* Detection signals — clean scannable rows */}
+        {/* Detection signals: clean scannable rows */}
         {tech.detection && tech.detection.length > 0 && (
           <section id="detection" tabIndex={-1} className={SECTION}>
             <div className="space-y-1">

@@ -12,6 +12,14 @@ import {
 const STORAGE_KEY = "sec-mastery-v1";
 const CHANGE_EVENT = "sec-mastery-progress-change";
 
+/**
+ * Structural check only: the catalog size arrives as a prop, so the provider
+ * filters persisted ids against the real technique count during render instead
+ * of a module-level constant that could drift from the curriculum.
+ */
+const isTechniqueId = (n: unknown): n is number =>
+  typeof n === "number" && Number.isInteger(n) && n >= 1;
+
 interface ProgressState {
   masteredIds: number[];
   bookmarkedIds: number[];
@@ -32,14 +40,10 @@ function parseStoredProgress(raw: string | null): ProgressState {
   try {
     const parsed = JSON.parse(raw) as Partial<ProgressState>;
     const masteredIds = Array.isArray(parsed.masteredIds)
-      ? parsed.masteredIds.filter(
-          (n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 121,
-        )
+      ? parsed.masteredIds.filter(isTechniqueId)
       : [];
     const bookmarkedIds = Array.isArray(parsed.bookmarkedIds)
-      ? parsed.bookmarkedIds.filter(
-          (n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 121,
-        )
+      ? parsed.bookmarkedIds.filter(isTechniqueId)
       : [];
     const checkedSteps: Record<string, boolean> = {};
     if (
@@ -126,7 +130,13 @@ interface ProgressContextValue {
 
 const ProgressContext = createContext<ProgressContextValue | null>(null);
 
-export function ProgressProvider({ children }: { children: ReactNode }) {
+export function ProgressProvider({
+  children,
+  totalTechniques,
+}: {
+  children: ReactNode;
+  totalTechniques: number;
+}) {
   const state = useSyncExternalStore(
     subscribeProgress,
     getClientSnapshot,
@@ -184,12 +194,17 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<ProgressContextValue>(() => {
-    const masteredSet = new Set(state.masteredIds);
-    const bookmarkedSet = new Set(state.bookmarkedIds);
+    // Drop ids that no longer exist in the catalog (for example after a
+    // curriculum change) so a stale localStorage entry cannot inflate progress.
+    const withinCatalog = (id: number) => id <= totalTechniques;
+    const masteredIds = state.masteredIds.filter(withinCatalog);
+    const bookmarkedIds = state.bookmarkedIds.filter(withinCatalog);
+    const masteredSet = new Set(masteredIds);
+    const bookmarkedSet = new Set(bookmarkedIds);
     return {
       hydrated,
-      masteredIds: state.masteredIds,
-      bookmarkedIds: state.bookmarkedIds,
+      masteredIds,
+      bookmarkedIds,
       checkedSteps: state.checkedSteps,
       isMastered: (id: number) => masteredSet.has(id),
       isBookmarked: (id: number) => bookmarkedSet.has(id),
@@ -200,7 +215,15 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       toggleStep,
       resetProgress,
     };
-  }, [hydrated, state, toggleMastered, toggleBookmarked, toggleStep, resetProgress]);
+  }, [
+    hydrated,
+    state,
+    totalTechniques,
+    toggleMastered,
+    toggleBookmarked,
+    toggleStep,
+    resetProgress,
+  ]);
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
 }

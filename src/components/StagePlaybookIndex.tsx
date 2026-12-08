@@ -4,16 +4,17 @@ import { STAGES, getTechniquesByStage } from "@/data/curriculum";
 import { getStageGuide } from "@/data/learning";
 import { ProseText } from "@/components/ProseText";
 
-const HEADER_TONES = [
-  "bg-pop-teal text-on-dark-pop",
-  "bg-pop-pink text-on-pop",
-  "bg-pop-yellow text-on-pop",
-  "bg-pop-blue text-on-dark-pop",
-  "bg-pop-coral text-on-dark-pop",
-  "bg-pop-stone text-foreground",
-  "bg-pop-yellow text-on-pop",
-  "bg-pop-blue text-on-dark-pop",
-  "bg-pop-pink text-on-pop",
+const STAGE_DOTS = [
+  "#f1e05a",
+  "#dea584",
+  "#3572A5",
+  "#4ade80",
+  "#38bdf8",
+  "#c084fc",
+  "#f87171",
+  "#fb923c",
+  "#2dd4bf",
+  "#a78bfa",
 ];
 
 const COLUMNS = [
@@ -76,7 +77,7 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
           const caveat = techniques.flatMap((t) => t.caveats.map((c) => ({ tech: t, caveat: c })))[0];
           const edge = techniques.flatMap((t) => t.edgeCases.map((e) => ({ tech: t, edge: e })))[0];
           const [startId, endId] = stage.techniqueRange;
-          const headerTone = HEADER_TONES[idx % HEADER_TONES.length];
+          const dotColor = STAGE_DOTS[idx % STAGE_DOTS.length];
 
           return (
             <li key={stage.id}>
@@ -84,10 +85,14 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
                 <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-5 py-4 select-none">
                   <span className="flex items-center gap-3">
                     <span
-                      className={`flex size-8 shrink-0 items-center justify-center rounded-control font-mono text-xs font-bold tabular-nums ${headerTone}`}
+                      className="relative flex size-9 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface-tint font-mono text-xs font-bold text-foreground tabular-nums"
                       aria-hidden="true"
                     >
                       {String(stage.id).padStart(2, "0")}
+                      <span
+                        className="absolute -top-0.5 -right-0.5 size-2 rounded-full"
+                        style={{ backgroundColor: dotColor }}
+                      />
                     </span>
                     <span className="space-y-0.5">
                       <span className="block display-heading text-lg leading-tight text-foreground">
@@ -143,7 +148,7 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
 
                   {caveat && edge && (
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                      <div className="rounded-control border border-border-strong bg-pop-yellow/20 p-4">
+                      <div className="rounded-xl border border-border-subtle bg-warn-soft p-4">
                         <p className="flex items-center gap-2 font-mono text-[11px] font-bold tracking-wider text-foreground uppercase">
                           <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
                           Caveat to plan for

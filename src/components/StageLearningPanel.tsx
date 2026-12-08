@@ -10,21 +10,21 @@ const COLUMNS = [
     title: "How to implement it",
     blurb: "Concrete engineering moves, in the order you would actually make them.",
     icon: Wrench,
-    tone: "bg-pop-teal text-on-dark-pop",
+    tone: "bg-surface-tint text-defensive",
   },
   {
     key: "prevent" as const,
     title: "How to prevent it",
     blurb: "The structural change that removes the whole class of weakness.",
     icon: Ban,
-    tone: "bg-pop-pink text-on-pop",
+    tone: "bg-surface-tint text-offensive",
   },
   {
     key: "detect" as const,
     title: "How to catch it",
     blurb: "Telemetry that shows the behaviour, so a rule can be written today.",
     icon: Radar,
-    tone: "bg-pop-yellow text-on-pop",
+    tone: "bg-surface-tint text-both",
   },
 ];
 
@@ -80,7 +80,7 @@ export function StageLearningPanel({ stageId }: { stageId: number }) {
       </div>
 
       <div className="card bg-surface-muted/75 p-5 text-foreground">
-        <span className="tag-flat bg-pop-yellow text-on-pop">Common misconception</span>
+        <span className="badge tone-warn">Common misconception</span>
         <p className="mt-2 font-display text-lg font-bold">{guide.misconception.title}</p>
         <p className="mt-1.5 max-w-[68ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
           <ProseText text={guide.misconception.detail} />
