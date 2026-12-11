@@ -43,8 +43,8 @@ export default function StagesIndexPage() {
               {TOTAL_STAGES} stages · {TOTAL_TECHNIQUES} playbooks
             </span>
           </div>
-          <h1 className="editorial-caps text-4xl text-foreground sm:text-5xl">
-            Progressive stages
+          <h1 className="editorial-caps text-4xl text-cream sm:text-5xl">
+            progressive <span className="glow-green text-accent">stages</span>
           </h1>
           <p className="max-w-[60ch] text-base leading-relaxed text-pretty text-muted-foreground">
             Work through them in order to build trust-boundary intuition, or jump into one domain
@@ -86,7 +86,7 @@ export default function StagesIndexPage() {
                         <p className="font-mono text-xs font-bold text-muted-foreground tabular-nums">
                           #{pad(startId)} to #{pad(endId)}
                         </p>
-                        <h2 className="display-heading text-2xl text-foreground sm:text-3xl">
+                        <h2 className="display-heading text-2xl text-cream sm:text-3xl">
                           <Link
                             href={`/stages/${stage.slug}/`}
                             className="transition-colors hover:text-accent"
@@ -103,11 +103,11 @@ export default function StagesIndexPage() {
                     </p>
 
                     {guide && (
-                      <div className="rounded-xl border border-border-subtle bg-canvas px-4 py-3">
-                        <p className="font-mono text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-                          What breaks here
+                      <div className="rounded-card border border-border-subtle bg-code px-4 py-3">
+                        <p className="font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
+                          <span className="text-muted-foreground">~$</span> cat threat.txt
                         </p>
-                        <p className="mt-1 max-w-[68ch] text-sm leading-relaxed text-foreground">
+                        <p className="mt-1 max-w-[68ch] text-sm leading-relaxed text-cream">
                           <ProseText text={guide.threatInOneLine} />
                         </p>
                       </div>

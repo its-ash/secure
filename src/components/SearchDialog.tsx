@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CornerDownLeft, Search } from "lucide-react";
+import { CornerDownLeft } from "lucide-react";
 import type { CatalogItem } from "@/types/curriculum";
 import { TypeBadge } from "@/components/TypeBadge";
 
@@ -103,10 +103,10 @@ export function SearchDialog({
         if (e.target === dialogRef.current) onClose();
       }}
       aria-label="Search techniques"
-      className="search-modal mx-auto mt-[10vh] w-[min(calc(100vw-2rem),42rem)] overflow-hidden rounded-2xl border border-border-strong bg-surface-elevated p-0 text-foreground shadow-[var(--shadow-elevated)]"
+      className="search-modal mx-auto mt-[10vh] w-[min(calc(100vw-2rem),42rem)] overflow-hidden rounded-card border border-border-strong bg-surface p-0 text-cream shadow-[var(--shadow-elevated)]"
     >
       <div className="flex items-center gap-3 border-b border-border-subtle bg-surface px-5">
-        <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="prompt-prefix shrink-0 text-sm">$</span>
         <input
           ref={inputRef}
           type="search"
@@ -121,8 +121,8 @@ export function SearchDialog({
             setActiveIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          placeholder={`Search ${items.length} playbooks by topic, tool, CWE, OWASP, or ID...`}
-          className="h-14 w-full bg-transparent text-[15px] font-medium text-foreground placeholder:text-muted-foreground focus:outline-none"
+          placeholder={`search ${items.length} playbooks --topic, --tool, --cwe, --owasp`}
+          className="h-14 w-full bg-transparent font-mono text-[15px] font-medium text-cream placeholder:text-muted-foreground focus:outline-none"
         />
         <kbd className="kbd shrink-0">Esc</kbd>
       </div>
@@ -130,16 +130,16 @@ export function SearchDialog({
       <div className="max-h-[min(60dvh,28rem)] overflow-y-auto bg-canvas p-2.5">
         {results.length === 0 ? (
           <div className="rounded-xl border border-border-subtle bg-surface px-4 py-12 text-center">
-            <p className="text-sm font-semibold text-foreground">
-              No results for &ldquo;{query}&rdquo;
+            <p className="font-mono text-sm font-semibold text-cream">
+              no matches for &ldquo;{query}&rdquo;
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Try a stage number, a tool name, or an OWASP or CWE ID.
+            <p className="mt-1 font-mono text-xs text-muted-foreground">
+              try a stage number, tool name, or OWASP/CWE id
             </p>
           </div>
         ) : (
           <>
-            {!query.trim() && <p className="eyebrow px-3 pt-1.5 pb-2">Start reading</p>}
+            {!query.trim() && <p className="eyebrow px-3 pt-1.5 pb-2">ls ./reading-queue</p>}
             <ul id={LISTBOX_ID} role="listbox" aria-label="Techniques" className="space-y-1">
               {results.map((item, idx) => {
                 const selected = idx === activeIndex;
@@ -151,30 +151,30 @@ export function SearchDialog({
                     aria-selected={selected}
                     onClick={() => navigateTo(item.slug)}
                     onMouseMove={() => idx !== activeIndex && setActiveIndex(idx)}
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 transition-colors duration-100 ${
+                    className={`flex cursor-pointer items-center gap-3 rounded-control px-3.5 py-2.5 transition-colors duration-100 ${
                       selected
-                        ? "bg-ink-solid text-ink-foreground"
+                        ? "bg-accent-soft text-accent"
                         : "bg-transparent hover:bg-surface-tint"
                     }`}
                   >
                     <span
                       className={`w-10 shrink-0 font-mono text-xs font-semibold tabular-nums ${
-                        selected ? "text-ink-foreground/80" : "text-muted-foreground"
+                        selected ? "text-accent" : "text-muted-foreground"
                       }`}
                     >
                       #{String(item.id).padStart(3, "0")}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p
-                        className={`truncate text-sm font-semibold ${
-                          selected ? "text-ink-foreground" : "text-foreground"
+                        className={`truncate font-mono text-sm font-semibold ${
+                          selected ? "text-accent" : "text-cream"
                         }`}
                       >
                         {item.title}
                       </p>
                       <p
-                        className={`truncate text-xs ${
-                          selected ? "text-ink-foreground/75" : "text-muted-foreground"
+                        className={`truncate font-mono text-xs ${
+                          selected ? "text-accent/75" : "text-muted-foreground"
                         }`}
                       >
                         Stage {item.stageId} · {item.difficulty}
@@ -185,7 +185,7 @@ export function SearchDialog({
                     </span>
                     <CornerDownLeft
                       className={`size-3.5 shrink-0 ${
-                        selected ? "text-ink-foreground opacity-100" : "opacity-0"
+                        selected ? "text-accent opacity-100" : "opacity-0"
                       }`}
                       aria-hidden="true"
                     />
@@ -198,14 +198,12 @@ export function SearchDialog({
       </div>
 
       <div className="flex items-center justify-between gap-4 border-t border-border-subtle bg-surface px-5 py-2.5 text-xs font-medium text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <kbd className="kbd">↑</kbd>
-          <kbd className="kbd">↓</kbd>
-          <span className="ml-1">move</span>
-          <kbd className="kbd ml-3">↵</kbd>
-          <span className="ml-1">open</span>
+        <span className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+          ↑↓ select
+          <kbd className="kbd ml-2">↵</kbd>
+          open
         </span>
-        <span className="font-mono font-semibold text-foreground tabular-nums">
+        <span className="font-mono text-xs font-semibold text-accent tabular-nums">
           {results.length} results
         </span>
       </div>

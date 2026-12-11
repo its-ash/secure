@@ -9,9 +9,9 @@ export const stage1bTechniques: Technique[] = [
     type: "Both",
     difficulty: "Intermediate",
     summary:
-      "Testing for directory traversal (../) or executable web-shell uploads, and preventing them via strict MIME/content checks, renamed files stored outside webroot, and malware scanning.",
+      "Test for directory traversal and unsafe file uploads. Prevent them with strict file type checks, UUID-renamed files outside the web root, and malware scanning.",
     mentalModel:
-      "Both path traversal and insecure file upload are trust-boundary failures between user-controlled metadata (filenames, archive entry paths, Content-Type headers) and the server filesystem or static web handler. When an application joins a user-supplied filename onto a base path or lets an HTTP server interpret uploaded bytes based on extension or magic bytes, untrusted data crosses into OS filesystem navigation or server-side code execution. Defense requires eliminating user-controlled path segments entirely (UUID-renamed storage outside webroot), canonicalizing paths before prefix checks, and validating actual file contents rather than client-supplied headers.",
+      "Path traversal and unsafe upload are trust-boundary failures. User-controlled data (filenames, archive entry paths, Content-Type headers) reaches the server file system or a code execution handler. If code joins a user filename onto a base path, an attacker can walk out of the base directory. If the server trusts file extensions or magic bytes, an uploaded file can run as code. Defense removes user-controlled path segments. Store files with UUID names outside the web root. Canonicalize paths before prefix checks. Validate real file contents, never client-supplied headers.",
     standards: [
       "OWASP Top 10:2025 A01 Broken Access Control",
       "OWASP ASVS 5.0 V5 File Handling",
@@ -214,9 +214,9 @@ export function readInvoiceHardened(fileParam: string): Buffer {
     type: "Offensive",
     difficulty: "Intermediate",
     summary:
-      "Injecting template syntax into server engines or client frameworks to escape sandboxes and execute arbitrary server code or browser scripts.",
+      "Inject template syntax into server engines or client frameworks. Attackers can escape sandboxes and run server code or browser scripts.",
     mentalModel:
-      "Template engines compile dynamic strings containing placeholder syntax into executable code on the server (Jinja2, Twig, Freemarker, Pug) or inside the browser DOM (AngularJS, Vue, Handlebars). When developer code concatenates untrusted user input into the template string itself rather than passing it as a data context variable, the attacker controls template syntax and gains expression evaluation. In SSTI, traversing Python MROs or Java reflection gadgets escapes template sandboxes to achieve Remote Code Execution; in CSTI, client frameworks evaluate the expression inside the victim's DOM, yielding XSS even when HTML tags are escaped.",
+      "Template engines compile dynamic strings into code on the server (Jinja2, Twig, Freemarker, Pug) or in the browser (AngularJS, Vue, Handlebars). If code concatenates user input into the template string itself, the attacker controls template syntax, not a data value. The engine then evaluates the injected expression. Server-side template injection (SSTI) can reach Remote Code Execution (RCE) through Python or Java reflection gadgets. Client-side template injection (CSTI) runs the expression in the victim page and yields cross-site scripting (XSS) even when HTML tags are escaped.",
     standards: [
       "OWASP Top 10:2025 A05 Injection",
       "OWASP ASVS 5.0 V1 Encoding and Sanitization",
@@ -383,9 +383,9 @@ def greet():
     type: "Both",
     difficulty: "Advanced",
     summary:
-      "Exploiting untrusted serialized objects (such as Java rO0 streams) to achieve remote code execution; mitigated by rejecting unsigned client serialization and preferring data-only formats.",
+      "Exploit untrusted serialized objects, such as Java rO0 streams, to get remote code execution. Reject unsigned client serialization and use data-only formats instead.",
     mentalModel:
-      "Native binary or object serialization formats (Java ObjectInputStream, Python pickle, PHP serialize, Ruby Marshal, .NET BinaryFormatter) encode both state and type instantiation instructions, automatically invoking lifecycle magic methods (readObject, __reduce__, __wakeup) during parsing before application logic ever inspects the result. Attackers chain existing classes on the application classpath ('gadget chains') to turn harmless object reconstruction into arbitrary method invocation or command execution. Safe architectures avoid native object deserialization on untrusted boundaries entirely, substituting strict data-only schemas (JSON/Protobuf) or verifying HMAC-SHA256 signatures before deserializing.",
+      "Native serialization formats (Java ObjectInputStream, Python pickle, PHP serialize, Ruby Marshal, .NET BinaryFormatter) encode state and type data. Parsing automatically calls lifecycle magic methods (readObject, __reduce__, __wakeup) before the application inspects the result. Attackers chain classes on the classpath into gadget chains. A harmless object rebuild then becomes arbitrary method calls or command execution. Safe designs never deserialize native objects at an untrusted boundary. Use strict data-only schemas (JSON or Protobuf), or verify an HMAC-SHA256 signature before deserializing.",
     standards: [
       "OWASP Top 10:2025 A08 Software or Data Integrity Failures",
       "OWASP ASVS 5.0 V1.5 Safe Deserialization",
@@ -563,9 +563,9 @@ def load_prefs_hardened(signed_cookie: str) -> UserPrefs:
     type: "Offensive",
     difficulty: "Advanced",
     summary:
-      "Injecting properties into JavaScript object prototypes (__proto__) on the client or server to escalate to DOM XSS, authorization bypass, or remote code execution.",
+      "Inject properties into JavaScript object prototypes (__proto__) on the client or server. This can lead to DOM XSS, authorization bypass, or remote code execution.",
     mentalModel:
-      "In JavaScript, objects inherit properties dynamically through their prototype chain (Object.prototype) unless created with a null prototype. When recursive merge, deep-clone, or query-string parsing functions copy attacker-controlled keys like '__proto__' or 'constructor.prototype' without filtering, they mutate the shared Object.prototype global singleton. Every other object in the runtime (authorization checks, template configs, child_process options) then inherits the polluted property when reading missing keys, turning a silent property injection into DOM XSS, privilege escalation, or RCE.",
+      "In JavaScript, objects inherit properties through their prototype chain (Object.prototype) unless they use a null prototype. When a recursive merge, deep clone, or query-string parser copies attacker keys like '__proto__' or 'constructor.prototype' without filtering, it mutates the shared Object.prototype. Every other object in the runtime inherits the polluted key when it reads a missing property. Authorization checks, template configs, and child_process options all read like that. One property injection can then cause DOM XSS, privilege escalation, or Remote Code Execution (RCE).",
     standards: [
       "OWASP Top 10:2025 A05 Injection",
       "OWASP ASVS 5.0 V15.3 Defensive Coding",
@@ -751,9 +751,9 @@ export function safeMerge(
     type: "Offensive",
     difficulty: "Expert",
     summary:
-      "Exploiting parsing discrepancies between front-end proxies and back-end servers to smuggle requests, capture other users' traffic, bypass access controls, or poison caches.",
+      "Using differences in how the front-end proxy and the back-end server parse requests, to inject hidden requests, capture other users' traffic, bypass access controls, or poison caches.",
     mentalModel:
-      "Modern web infrastructure chains a front-end reverse proxy or CDN (which terminates client TLS/HTTP2 and multiplexes requests over pooled HTTP/1.1 TCP connections) to a back-end origin server. Because HTTP/1.1 has two competing framing mechanisms (Content-Length and Transfer-Encoding: chunked) and HTTP/2 uses binary length-prefixed frames that proxies downgrade to HTTP/1.1 text, any disagreement on where one request ends and the next begins lets an attacker inject a prefix onto the next victim's socket buffer. The smuggled request inherits the back-end connection's trust context, bypassing edge WAFs, stealing session cookies, or poisoning caches.",
+      "A web chain has a front-end proxy or CDN (content delivery network) before a back-end server. HTTP/1.1 marks body length in two ways: with the Content-Length header and with Transfer-Encoding: chunked. HTTP/2 is a binary protocol, but front-ends often downgrade it to HTTP/1.1 text. If the two hops disagree about where one request ends, an attacker can put a hidden request in front of the next user's request on the shared connection. That hidden request keeps the trust of the back-end connection, so it can bypass edge WAF (web application firewall) rules, steal cookies, or poison caches.",
     standards: [
       "OWASP Top 10:2025 A02 Security Misconfiguration",
       "RFC 9112 HTTP/1.1 Message Syntax and Routing",
@@ -921,9 +921,9 @@ static_resources:
     type: "Offensive",
     difficulty: "Advanced",
     summary:
-      "Manipulating unkeyed inputs to serve malicious cached responses to other users (poisoning) or tricking caches into storing another user's private page (deception).",
+      "Sending inputs the cache omits from its key, to store a malicious response for other users (poisoning), or tricking the cache into storing another user's private page (deception).",
     mentalModel:
-      "Shared caches (CDNs, Varnish, Nginx proxy_cache) sit in front of origin servers and map HTTP responses using a 'cache key' (typically scheme, host, and path). Web Cache Poisoning exploits inputs excluded from that cache key ('unkeyed inputs' like X-Forwarded-Host, cookies, or cloaked query parameters) that still influence the origin's response, causing the cache to store and serve an attacker's XSS or redirect payload to every subsequent visitor. Web Cache Deception flips the flaw: the attacker lures an authenticated victim to a crafted URL that the origin routes dynamically to their private profile while the cache mistakes it for a public static asset (e.g., /profile/x.css) and caches it publicly.",
+      "A shared cache such as a CDN (content delivery network) sits in front of the origin server. The cache stores each response under a cache key, usually the scheme, host, and path. In web cache poisoning, an attacker changes an input that the key misses (an unkeyed input, such as the X-Forwarded-Host header) but that still changes the response. The cache then serves the attacker's payload to every later visitor. In web cache deception, the attacker tricks an authenticated user into opening a crafted URL that looks like a static file, such as /profile/x.css. The origin returns the user's private page, and the cache stores it as public.",
     standards: [
       "OWASP Top 10:2025 A02 Security Misconfiguration",
       "OWASP Top 10:2025 A01 Broken Access Control",
@@ -1112,9 +1112,9 @@ server {
     type: "Offensive",
     difficulty: "Intermediate",
     summary:
-      "Manipulating the Host header to trigger password reset poisoning, bypass host-based access controls, or route requests to internal systems.",
+      "Changing the Host header to poison password reset links, bypass host-based access controls, or route requests to internal systems.",
     mentalModel:
-      "Because multiple websites share a single IP address via virtual hosting, the HTTP Host header tells servers which tenant or domain received the request. When an application treats req.headers.host (or forwarding headers like X-Forwarded-Host) as a trusted constant to generate password reset links, redirect URLs, or internal routing targets, attackers can substitute their own domain. At the infrastructure layer, mismatched Host parsing between a load balancer and origin server allows routing-based SSRF or access to internal-only admin virtual hosts.",
+      "Many websites share one IP address through virtual hosting, so the HTTP Host header tells the server which site received the request. Some applications read this header and use it to build password reset links, redirect URLs, or internal routes. If they treat the header as trusted, an attacker can put their own domain in it. At the infrastructure level, a load balancer and an origin server can parse the Host differently. That gap lets an attacker reach internal-only systems through routing-based SSRF (server-side request forgery).",
     standards: [
       "OWASP Top 10:2025 A02 Security Misconfiguration",
       "OWASP ASVS 5.0 V13 Configuration",
@@ -1298,9 +1298,9 @@ app.post("/forgot-password", async (req, res) => {
     type: "Both",
     difficulty: "Advanced",
     summary:
-      "Sending concurrent requests to bypass single-use limits (e.g., coupon reuse or double withdrawals), and defending via atomic transactions, rollbacks, and global fail-closed exception handlers.",
+      "Sending parallel requests to exploit a check-then-act gap, so a single-use coupon is spent twice or a withdrawal runs twice, and defending with atomic transactions, rollbacks, and fail-closed error handlers.",
     mentalModel:
-      "Time-of-Check to Time-of-Use (TOCTOU) race conditions exploit the microsecond collision window between reading a state invariant (balance >= amount, coupon_used == false) and committing the update. When 20 requests arrive simultaneously via HTTP/2 single-packet attacks, parallel workers all pass the check before any single write commits. Compounding this, OWASP Top 10:2025 A10 (Mishandling of Exceptional Conditions) highlights how uncaught errors or partial transaction failures cause systems to 'fail open', leaving funds credited without debits or bypassing authorization checks during timeouts.",
+      "A time-of-check to time-of-use (TOCTOU) race condition exploits the gap between reading state and writing the update. Typical checks look like balance >= amount or coupon_used == false. Twenty requests can arrive together in one burst over HTTP/2 through a single-packet attack. Then all of them pass the check before one write commits, so a one-time limit fails. Errors create a second problem: if code catches an error and continues, the system fails open. A transfer can then credit funds with no debit, or an authorization check is skipped during a timeout.",
     standards: [
       "OWASP Top 10:2025 A10 Mishandling of Exceptional Conditions",
       "OWASP Top 10:2025 A06 Insecure Design",
@@ -1499,9 +1499,9 @@ app.post("/forgot-password", async (req, res) => {
     type: "Both",
     difficulty: "Foundation",
     summary:
-      "Substituting object IDs or calling admin HTTP methods to access other tenants' records or functions; mitigated by centralized server-side ownership and role checks (deny-by-default).",
+      "Swapping object IDs or calling admin HTTP methods to reach other tenants' records or functions, and preventing this with central server-side ownership and role checks that deny by default.",
     mentalModel:
-      "Authentication proves who you are; Authorization proves what specific records (Object-Level: BOLA/IDOR) and administrative actions (Function-Level: BFLA) you are permitted to touch. Because APIs routinely pass object identifiers in URLs, query parameters, JSON bodies, and GraphQL arguments, relying on hidden UI buttons, unguessable UUIDs, or edge-gateway authentication leaves every endpoint vulnerable if the handler omits a per-object tenant/ownership predicate. Centralized deny-by-default policy enforcement binds every data query to the authenticated principal's tenant and role.",
+      "Authentication proves who you are. Authorization proves what records and actions you may use, and it fails in two ways. Broken object level authorization (BOLA, also called IDOR) means a user reads another tenant's record by changing its ID. Broken function level authorization (BFLA) means a normal user calls an admin action. APIs pass IDs in URLs, query parameters, JSON bodies, and GraphQL arguments. Hiding UI buttons or using hard-to-guess UUIDs does not protect them. Every data query must include the tenant and role of the authenticated principal, enforced in one central deny-by-default place.",
     standards: [
       "OWASP Top 10:2025 A01 Broken Access Control",
       "OWASP API Security Top 10 API1:2023 Broken Object Level Authorization",
@@ -1682,9 +1682,9 @@ app.delete("/api/users/:userId", requireAuth, requireRole("admin"), async (req, 
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Preventing attackers from reading hidden fields or overwriting privileged properties (such as isAdmin or balance) by enforcing explicit role-based DTO allowlists on reads and writes.",
+      "Stop attackers from reading hidden fields or writing protected fields like isAdmin or balance. Enforce per-role DTO allowlists on both reads and writes.",
     mentalModel:
-      "OWASP API3:2023 unified Excessive Data Exposure and Mass Assignment into Broken Object Property Level Authorization (BOPLA) because both stem from the exact same mistake: binding raw database entities directly to HTTP requests and responses. On writes, passing req.body straight into ORM create/update calls lets attackers overwrite sensitive properties like 'role', 'isVerified', or 'credits'. On reads, serializing full ORM objects leaks internal columns such as 'passwordHash', 'mfaSecret', or internal moderation notes even when the UI never renders them.",
+      "BOPLA (Broken Object Property Level Authorization) covers two failures with one root cause. The API binds raw database objects straight to request and response objects. On writes, passing the raw request body into ORM create or update calls lets an attacker set fields like role, isVerified, or credits. On reads, serializing the full ORM object leaks internal columns like passwordHash, mfaSecret, or moderation notes. The UI never shows them, but the JSON response still contains them. Fix both with a DTO allowlist per role, so only listed fields are read and written.",
     standards: [
       "OWASP API Security Top 10 API3:2023 Broken Object Property Level Authorization",
       "OWASP Top 10:2025 A01 Broken Access Control",
@@ -1869,9 +1869,9 @@ app.patch("/api/me", requireAuth, async (req, res) => {
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Stopping automated scalping, credential stuffing, and workflow abuse through stateful checks, CAPTCHA, device fingerprinting, behavioral analysis, and step-up friction.",
+      "Stop bots from abusing key business flows: ticket scalping, credential stuffing, referral fraud, and SMS pumping. Use stateful flow checks, CAPTCHA, device fingerprinting, behavior analysis, and extra friction when risk is high.",
     mentalModel:
-      "Even when an API has zero injection bugs and perfect BOLA/BOPLA enforcement, attackers can cause severe financial and operational harm by automating legitimate business flows faster or in a different order than human users: scalping limited inventory, farming referral bonuses, exhausting SMS OTP budgets (SMS pumping), or stuffing stolen credentials. OWASP API6:2023 protects sensitive business flows by shifting from static stateless checks to stateful workflow progression, multi-dimensional identity/behavioral telemetry, and adaptive step-up friction.",
+      "An API can have zero injection bugs and still lose money. Attackers automate legitimate flows and run them faster or in a different order than humans do. They scalp limited stock, farm referral bonuses, burn SMS one-time-password budgets (SMS pumping), or test stolen passwords at scale. OWASP API6:2023 asks defenders to protect the business flow itself. Static, per-request checks are not enough. The fix is stateful tracking of where a user is in the flow, identity and behavior telemetry across many signals, and adaptive step-up friction such as CAPTCHA or proof-of-work only when risk rises.",
     standards: [
       "OWASP API Security Top 10 API6:2023 Unrestricted Access to Sensitive Business Flows",
       "OWASP Top 10:2025 A06 Insecure Design",
@@ -2055,9 +2055,9 @@ app.post("/api/auth/send-otp", async (req, res) => {
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Preventing denial-of-service and \"denial of wallet\" (API4) plus unsafe third-party consumption (API10) using per-user rate limits, pagination caps, GraphQL query depth bounds, and OpenAPI/JSON schema checks.",
+      "Prevent denial-of-service and unexpected bills (API4) plus unsafe use of third-party APIs (API10). Set per-user rate limits, cap page sizes, limit GraphQL query depth, and validate inputs against OpenAPI or JSON schemas.",
     mentalModel:
-      "API endpoints convert single HTTP requests into expensive CPU, memory, database joins, or metered third-party/LLM billing charges. Without strict resource ceilings (API4 Unrestricted Resource Consumption), attackers trigger application DoS or 'denial of wallet' using unbounded pagination (`?limit=9999999`), deeply nested GraphQL queries, or huge file/regex inputs. Meanwhile, API10 (Unsafe Consumption of APIs) reminds defenders that data returned by third-party webhooks or partner APIs is also untrusted input that must pass strict schema validation before entering internal sinks.",
+      "One API call can trigger heavy CPU work, big database joins, or metered third-party charges such as LLM (large language model) billing. Without hard ceilings this becomes API4: attackers send huge page sizes (`?limit=9999999`), deeply nested GraphQL queries, or giant files and regexes to cause denial-of-service or denial of wallet. Set limits per user, not just globally, and cap pagination, query depth, payload size, and parser complexity. API10 adds a second rule: data that arrives from third-party webhooks or partner APIs is untrusted input. Validate it against a strict schema before it enters any internal sink.",
     standards: [
       "OWASP API Security Top 10 API4:2023 Unrestricted Resource Consumption",
       "OWASP API Security Top 10 API10:2023 Unsafe Consumption of APIs",
@@ -2237,9 +2237,9 @@ export function parsePartnerWebhook(rawThirdPartyJson: unknown) {
     type: "Both",
     difficulty: "Intermediate",
     summary:
-      "Testing JSON Web Tokens for algorithm confusion and weak secrets, while enforcing short token lifetimes, strict signature validation, and explicit algorithm pinning.",
+      "Test and harden JSON Web Tokens (JWTs): catch algorithm confusion and weak signing secrets. Enforce short token lifetimes, strict signature checks, and a fixed list of allowed algorithms.",
     mentalModel:
-      "A JSON Web Token (JWT) embeds self-asserted claims signed by an issuer, shifting session verification from a database lookup to cryptographic verification. Because the JWT header is untrusted attacker-controlled input read before the signature is verified, libraries that dynamically obey the header's 'alg', 'kid', 'jku', or 'x5u' parameters allow attackers to dictate how the server verifies the token itself. Hardening requires ignoring header-driven verification choices: pin the exact allowed algorithm server-side, validate 'iss' and 'aud', enforce short expiration windows, and sanitize or avoid dynamic key lookups.",
+      "A JWT carries signed, self-asserted claims, so the server verifies a signature instead of looking up the session in a database. The JWT header is attacker-controlled input that code reads before the signature is verified. If the library obeys header fields like `alg`, `kid`, `jku`, or `x5u`, the attacker chooses how the server verifies the token. Algorithm confusion is the classic case: a server that accepts HMAC with the public RSA key as the secret. The fix is to ignore header-driven choices. Pin the allowed algorithm in server code, validate the `iss` and `aud` claims, keep token lifetimes short, and never fetch keys from an untrusted source.",
     standards: [
       "OWASP Top 10:2025 A07 Authentication Failures",
       "OWASP ASVS 5.0 V9 Self-Contained Tokens",
@@ -2412,9 +2412,9 @@ export async function verifyHardened(token: string) {
     type: "Both",
     difficulty: "Intermediate",
     summary:
-      "Detecting Cross-Site WebSocket Hijacking and missing message authorization on persistent bidirectional channels, and enforcing origin checks plus per-message authentication.",
+      "Find Cross-Site WebSocket Hijacking (CSWSH) and missed per-message authorization on live WebSocket channels. Enforce origin checks at the handshake and an auth check on every message.",
     mentalModel:
-      "WebSockets begin with an HTTP/1.1 Upgrade handshake and transition into a long-lived, full-duplex TCP tunnel. Because browsers automatically attach ambient cookies to the Upgrade handshake regardless of which website initiated `new WebSocket('wss://...')` (and browsers do NOT enforce CORS preflights on WebSocket connections), any server relying on cookies without strict Origin validation is vulnerable to Cross-Site WebSocket Hijacking (CSWSH, effectively CSRF over a bidirectional socket). Furthermore, because HTTP routing middleware runs only once during the handshake, every subsequent frame must re-verify authorization and sanitize inputs independently.",
+      "A WebSocket starts as one HTTP Upgrade request and then becomes a long-lived two-way TCP channel. The browser sends the ambient session cookies with that handshake no matter which site calls `new WebSocket('wss://...')`, and it does not apply CORS preflight checks here like it does for normal cross-site requests. A server that trusts cookies but does not verify the Origin header is open to CSWSH: a victim's browser opens the socket while the attacker's page drives it. Also, HTTP middleware runs once at the handshake. Every later message must re-check authorization and clean its input on its own.",
     standards: [
       "OWASP Top 10:2025 A01 Broken Access Control",
       "OWASP ASVS 5.0 V4.4 WebSockets",
@@ -2609,9 +2609,9 @@ export async function handleUpgrade(req: IncomingMessage, socket: any, head: Buf
     type: "Offensive",
     difficulty: "Foundation",
     summary:
-      "Using intercepting proxies (Burp Suite, OWASP ZAP) and fuzzers (ffuf, Nuclei) to inspect raw HTTP traffic, discover hidden endpoints/parameters, and test access control bypasses (e.g., Autorize).",
+      "Use intercepting proxies (Burp Suite, OWASP ZAP) and fuzzers (ffuf, Nuclei) to read raw HTTP traffic, find hidden endpoints and parameters, and test access control bypasses with tools such as Autorize.",
     mentalModel:
-      "Browser developer tools hide raw protocol details, auto-follow redirects, and block tampering with restricted headers or malformed HTTP framing. Placing a local MITM intercepting proxy between the client and server gives full control over every byte of requests and responses, while deterministic fuzzers replace manual guesswork with structured wordlist enumeration for hidden routes, parameters, and virtual hosts. Effective testers combine automated discovery (ffuf, Nuclei) with contextual human proxy inspection (Burp Repeater, Autorize) because scanners cannot infer multi-step business logic or tenant boundaries on their own.",
+      "Browser developer tools hide raw protocol details, auto-follow redirects, and block tampering with restricted headers or broken HTTP framing. A local intercepting proxy sits between the client and the server, so the tester controls every byte of requests and responses. Deterministic fuzzers then replace manual guessing with structured wordlist scans for hidden routes, parameters, and virtual hosts. Good testers combine automated discovery (ffuf, Nuclei) with human proxy inspection (Burp Repeater, Autorize), because scanners cannot infer multi-step business logic or tenant boundaries on their own.",
     standards: [
       "OWASP Web Security Testing Guide (WSTG v4.2+)",
       "OWASP ASVS 5.0 Verification Methodology",

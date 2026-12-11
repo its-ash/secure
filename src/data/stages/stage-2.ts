@@ -9,9 +9,9 @@ export const stage2Techniques: Technique[] = [
     type: "Offensive",
     difficulty: "Foundation",
     summary:
-      "Auditing and demonstrating how unbounded writes into fixed-size stack buffers corrupt adjacent local variables, saved frame pointers, and saved return addresses.",
+      "Find code that writes past fixed-size stack buffers. Show how the extra bytes corrupt local variables and return addresses.",
     mentalModel:
-      "On x86-64 and ARM64 architectures, the call stack mixes control metadata (saved return addresses and frame pointers) with mutable program data (local buffers) in the same contiguous region, growing downward toward lower addresses while writes progress upward toward higher addresses. Whenever a copy routine lacks a strict bound matching the destination allocation, untrusted bytes walk past the buffer boundary and overwrite control flow state evaluated at function epilogue.",
+      "On x86-64 and ARM64, the call stack keeps control data (return addresses, frame pointers) next to program data (local buffers), all in one memory region. The stack grows down. Writes go up. When a copy routine has no bound that matches the buffer size, untrusted input passes the end of the buffer and overwrites the return address that the epilogue loads.",
     standards: [
       "CWE-121: Stack-based Buffer Overflow",
       "CWE-787: Out-of-bounds Write",
@@ -192,9 +192,9 @@ int parse_username(const packet_t *pkt, char *out, size_t out_cap) {
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Eliminating linear buffer overflows at the source by replacing unbounded C library calls with explicit destination-size-checked string and memory routines.",
+      "Replace unsafe C string calls with bounds-checked APIs. Pass the destination size to every copy so the code cannot overflow.",
     mentalModel:
-      "Classic C string functions (`gets`, `strcpy`, `strcat`, `sprintf`) accept only a destination pointer and assume the caller already verified enough space exists. Safe memory APIs require the destination capacity as an explicit parameter and enforce truncation or fail-closed error returns, moving bounds safety from caller discipline to API contract.",
+      "Classic C functions (`gets`, `strcpy`, `strcat`, `sprintf`) take only a destination pointer. They trust the caller to check space. Safe memory APIs take the destination capacity as a parameter. They truncate extra input or return an error, so the API enforces the bound, not the caller.",
     standards: [
       "CWE-120: Buffer Copy without Checking Size of Input",
       "CWE-242: Use of Inherently Dangerous Function",
@@ -356,9 +356,9 @@ int build_config_path(char *out, size_t out_cap, const char *home, const char *p
     type: "Offensive",
     difficulty: "Advanced",
     summary:
-      "Understanding how heap buffer overflows, dangling pointers (UAF), and double-free bugs corrupt allocator metadata or reallocated application objects to gain arbitrary read/write primitives.",
+      "Study how heap overflows, use-after-free bugs (UAF), and double frees corrupt allocator metadata. Turn these bugs into read/write primitives.",
     mentalModel:
-      "Unlike the stack, heap allocations have arbitrary lifetimes and live alongside allocator freelist metadata or C++ vtable pointers. When an application frees an object while keeping a stale reference (Use-After-Free) or overflows across adjacent chunks, the attacker manipulates the allocator's chunk recycling determinism so a controlled allocation overlaps a sensitive object or freelist pointer.",
+      "Heap buffers live next to allocator freelist metadata and C++ vtable pointers, and their lifetime is not fixed like stack variables. A use-after-free keeps a pointer to freed memory. An overflow writes into the next chunk. Both let the attacker steer how the allocator recycles chunks, so a controlled allocation lands on top of a sensitive object or a freelist pointer.",
     standards: [
       "CWE-416: Use After Free",
       "CWE-415: Double Free",
@@ -550,9 +550,9 @@ int main(void) {
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Hardening dynamic memory allocators against metadata corruption and Use-After-Free object overlap through pointer verification, Safe-Linking, quarantine, and type-segregated zones.",
+      "Harden heap allocators with pointer checks, Safe-Linking, quarantine on free, and separate zones per type. This blocks metadata corruption and use-after-free overlap.",
     mentalModel:
-      "Classic heap exploits rely on two properties of general-purpose allocators: inline metadata sits directly next to user buffers, and freed chunks of any object type can be immediately reallocated as a completely different type. Hardened allocators break both assumptions by validating freelist invariants, moving metadata out-of-band, zeroing on free, and segregating allocations by type or size into isolated arenas.",
+      "Classic heap exploits use two facts about general allocators: metadata sits next to user buffers, and a freed chunk can be reused at once as any other type. Hardened allocators break both facts. They check freelist invariants, store metadata out of band, zero memory on free, and split allocations by type or size into isolated arenas.",
     standards: [
       "CWE-416: Use After Free",
       "CWE-122: Heap-based Buffer Overflow",
@@ -717,9 +717,9 @@ void safe_unlink(chunk_t *p) {
     type: "Offensive",
     difficulty: "Intermediate",
     summary:
-      "Auditing unvalidated format strings and buffer over-reads that allow attackers to leak randomized stack/libc pointers (defeating ASLR) or corrupt memory via `%n` specifiers.",
+      "Find code that passes untrusted input as a format string, or reads past buffers. These bugs leak stack and libc pointers and defeat ASLR. `%n` specifiers let an attacker corrupt memory.",
     mentalModel:
-      "`printf`-family functions use the format string itself as an executable mini-bytecode describing how many arguments to pull from registers and the stack. Passing untrusted input as the format argument lets an attacker turn a passive logging call into an arbitrary stack/memory reader (`%p`, `%s`) or writer (`%n`), bypassing stack canaries without overflowing a single byte.",
+      "`printf`-family functions read the format string like small code. It decides how many arguments to pull from registers and the stack. If untrusted input becomes the format argument, the attacker turns a log call into a memory reader (`%p`, `%s`) or writer (`%n`). No overflow is needed, so stack canaries do not help.",
     standards: [
       "CWE-134: Use of Externally-Controlled Format String",
       "CWE-125: Out-of-bounds Read",
@@ -875,9 +875,9 @@ void log_failed_login(const char *username) {
     type: "Offensive",
     difficulty: "Advanced",
     summary:
-      "Understanding how code-reuse techniques chain short existing executable instruction sequences (gadgets) ending in `ret` to bypass non-executable memory (NX/DEP).",
+      "Studying how attackers chain existing code gadgets to bypass non-executable memory (NX/DEP).",
     mentalModel:
-      "W^X (NX/DEP) stops attackers from executing bytes they inject onto the stack or heap, but it cannot remove the executable instructions already mapped into the process (the binary and libc). Because `ret` pops the next instruction pointer from the stack, an attacker who controls stack memory (or pivots `RSP` into controlled heap memory) turns existing `pop reg; ret` and `syscall; ret` fragments into a Turing-complete virtual machine.",
+      "NX/DEP blocks execution of attacker-injected bytes. Code in the binary and `libc` stays executable. `ret` reads the next instruction address from the stack. An attacker who controls stack data, or who pivots `RSP` into heap data, chains gadgets like `pop reg; ret` into a virtual machine.",
     standards: [
       "CWE-121: Stack-based Buffer Overflow",
       "CWE-787: Out-of-bounds Write",
@@ -1034,9 +1034,9 @@ readelf -n ./hardened_daemon | grep -E "IBT|SHSTK"`,
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Enforcing hardware page-table permissions so writable memory regions (stack, heap, data segments) cannot simultaneously be marked executable (W^X).",
+      "Enforcing hardware memory permissions so writable memory (stack, heap, data segments) can never be executable at the same time (W^X).",
     mentalModel:
-      "Von Neumann architectures store instructions and data in the same physical RAM, enabling early exploits to jump directly into user-supplied bytes on the stack. Modern MMUs add an Execute-Disable bit (NX on AMD64/x86-64, XN/PXN/UXN on ARM64) per 4 KB page-table entry: enforcing Write XOR Execute (`W^X`) ensures the CPU raises a page fault (`SIGSEGV` / Access Violation) on any instruction fetch from writable data memory.",
+      "Computers store code and data in the same RAM. Early exploits jumped into attacker bytes on the stack. Modern CPUs add an Execute-Disable bit per memory page (NX on x86-64, XN on ARM64). W^X means a memory page is writable or executable, never both. The CPU raises a fault (page fault, SIGSEGV, or Access Violation) if code runs from a writable page.",
     standards: [
       "CWE-119: Improper Restriction of Operations within Bounds of a Memory Buffer",
       "OWASP ASVS 5.0 V15.3 (Defensive Coding)",
@@ -1205,9 +1205,9 @@ void *alloc_jit_wx(const unsigned char *code, size_t len) {
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Randomizing virtual memory base addresses of the stack, heap, shared libraries, executable code, and kernel so hardcoded exploit gadget addresses fail reliably.",
+      "Randomizing memory base addresses of the stack, heap, shared libraries, executable code, and kernel so hardcoded exploit addresses fail.",
     mentalModel:
-      "ROP chains and `ret2libc` payloads depend on knowing exact virtual addresses of gadgets, GOT entries, or kernel symbols in advance. ASLR and PIE eliminate fixed addresses by compiling code with PC-relative addressing and randomizing base offsets at `execve()` or boot time, forcing an attacker to chain a separate information-leak vulnerability before any control-flow hijack can succeed.",
+      "Attack tools need exact addresses of code gadgets, GOT entries, or kernel symbols before they run. ASLR hides those addresses by loading code at a random base each time the program starts. PIE (Position-Independent Executable) lets the loader move the program itself, and KASLR does the same for the kernel. Randomization forces attackers to first abuse a separate information leak before any hijack works.",
     standards: [
       "OWASP ASVS 5.0 V15.3 (Defensive Coding)",
       "MITRE D3FEND D3-SAOR (Segment Address Offset Randomization)",
@@ -1364,9 +1364,9 @@ sysctl -w kernel.dmesg_restrict=1`,
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Inserting a runtime-random secret guard value between local stack buffers and saved control pointers so sequential buffer overflows trigger immediate termination before `ret`.",
+      "Placing a random secret value between local stack buffers and saved control data so a linear buffer overflow corrupts the secret, and the program exits before `ret`.",
     mentalModel:
-      "A sequential stack buffer overflow must walk linearly past local buffers to reach saved RBP and saved RIP. Stack Smashing Protector (SSP) places a per-process random canary word (whose lowest byte is typically `0x00` to halt NUL-terminated string over-reads) between local buffers and saved frame state, verifying its integrity right before `ret` so corruption aborts via `__stack_chk_fail`.",
+      "A linear stack overflow must move byte by byte through local buffers to reach saved RBP and RIP. SSP (Stack Smashing Protector) places a random canary word between the buffers and the saved frame data. The lowest canary byte is `0x00`, so string reads stop at the canary. The function checks the canary right before `ret`. A changed value calls `abort()` via `__stack_chk_fail`.",
     standards: [
       "CWE-121: Stack-based Buffer Overflow",
       "OWASP ASVS 5.0 V15.3 (Defensive Coding)",
@@ -1518,9 +1518,9 @@ objdump -d -M intel ./parser_protected | grep -E "fs:0x28|stack_chk_fail"`,
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Resolving all dynamic ELF library symbols at process startup and marking the Global Offset Table (GOT) read-only so attackers cannot hijack external function calls.",
+      "Resolve every ELF dynamic symbol at process startup and then mark the Global Offset Table (GOT) read-only, so attackers cannot hijack external function calls.",
     mentalModel:
-      "Under default lazy binding, an ELF binary leaves `.got.plt` writable so the dynamic linker (`ld-linux.so`) can lazily resolve external functions like `printf` or `system` on their first call. That convenience leaves a permanent table of writable function pointers at known offsets. Full RELRO (`-Wl,-z,relro,-z,now`) resolves every symbol upfront during `execve()` and calls `mprotect(PROT_READ)` on the entire GOT before user code runs.",
+      "With lazy binding, the binary leaves `.got.plt` writable so the dynamic linker can resolve external functions like `printf` or `system` on their first call. This gives attackers a table of writable function pointers at known offsets. Full RELRO (`-Wl,-z,relro,-z,now`) resolves every symbol upfront at startup and calls `mprotect(PROT_READ)` on the GOT before user code runs.",
     standards: [
       "OWASP ASVS 5.0 V15.3 (Defensive Coding)",
       "CWE-123: Write-what-where Condition",
@@ -1674,9 +1674,9 @@ readelf -d ./service_full | grep -E "BIND_NOW|FLAGS"`,
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Restricting indirect calls, indirect jumps, and function returns to compiler-approved valid targets or hardware-enforced shadow stacks and landing pads to defeat ROP and JOP.",
+      "Restrict indirect calls, indirect jumps, and returns to compiler-checked targets, and use hardware shadow stacks to defeat ROP and JOP.",
     mentalModel:
-      "Memory corruption exploits hijack control flow along two edges: the backward edge (`ret` returning to a tampered stack address) and the forward edge (`call rax` / `br x8` jumping via a corrupted function pointer or vtable). Control Flow Integrity enforces that every runtime transition stays within a static or hardware-verified control-flow graph: Shadow Stacks lock the backward edge, while Clang CFI, Windows CFG/XFG, Intel IBT, and ARM BTI constrain the forward edge.",
+      "Memory corruption exploits hijack control flow in two ways: returns (a `ret` that jumps to a tampered stack address) and forward jumps (a `call rax` or `br x8` that uses a corrupted function pointer or vtable). Control Flow Integrity (CFI) keeps every runtime jump inside a checked control-flow graph: shadow stacks protect returns, while Clang CFI, Windows CFG/XFG, Intel Indirect Branch Tracking (IBT), and ARM Branch Target Identification (BTI) restrict forward jumps.",
     standards: [
       "OWASP ASVS 5.0 V15.3 (Defensive Coding)",
       "MITRE D3FEND D3-CFI (Control Flow Integrity)",
@@ -1841,9 +1841,9 @@ readelf -n ./task_runner_cfi | grep -E "IBT|SHSTK"`,
     type: "Defensive",
     difficulty: "Expert",
     summary:
-      "Cryptographically signing return addresses and code/data pointers inside the unused upper bits of 64-bit ARMv8.3-A+ pointers using hardware-held keys before storage and authenticating before use.",
+      "Sign return addresses and other pointers in the unused upper bits of ARMv8.3-A+ pointers with hardware keys, then check the signature before each use.",
     mentalModel:
-      "On 64-bit ARM systems using 48-bit (or 52-bit) virtual addresses, the top bits of every pointer are unused architectural metadata. ARM Pointer Authentication (PAC) computes a hardware QARMA (or implementation-defined) cryptographic MAC over the pointer value, a context modifier (such as `SP` for return addresses), and a secret hardware key (`APIAKey`, `APIBKey`, `APDAKey`), embedding the PAC tag in those upper bits and faulting on authentication mismatch.",
+      "On 64-bit ARM systems, 48-bit (or 52-bit) virtual addresses leave the top bits of every pointer unused. Pointer Authentication Code (PAC) computes a hardware QARMA (or vendor-specific) cryptographic MAC over the pointer value, a context value (such as `SP` for return addresses), and a secret hardware key (`APIAKey`, `APIBKey`, `APDAKey`). The CPU stores the PAC tag in those upper bits and faults if authentication fails.",
     standards: [
       "ARMv8.3-A Pointer Authentication Extension (PAuth)",
       "MITRE D3FEND D3-PAN (Pointer Authentication)",
@@ -1998,9 +1998,9 @@ aarch64-linux-gnu-readelf -n ./frame_handler_pac | grep -E "PAC|BTI"`,
     type: "Defensive",
     difficulty: "Expert",
     summary:
-      "Hardware lock-and-key memory tagging on ARMv8.5-A+ that assigns 4-bit tags to pointers and 16-byte memory granules to trap spatial buffer overflows and temporal Use-After-Free bugs probabilistically.",
+      "Use ARMv8.5-A+ hardware tagging to link each pointer with its 16-byte memory block, so buffer overflows and Use-After-Free bugs trigger a fault.",
     mentalModel:
-      "Software sanitizers like AddressSanitizer catch spatial overflows and UAFs at high CPU/memory cost (roughly 2x slowdown), making them unusable in production. ARM MTE moves lock-and-key tagging into silicon: every 16-byte aligned memory granule carries a 4-bit allocation tag (`[0..15]`) in hardware tag RAM, and every pointer carries a 4-bit address tag in bits `[59:56]`. On every load/store, the CPU verifies `ptr_tag == mem_tag` at near-zero overhead.",
+      "Software sanitizers like AddressSanitizer catch overflows and use-after-free bugs but cost about 2x CPU and memory, which is too slow for production. ARM Memory Tagging Extension (MTE) moves this check into the CPU: every 16-byte aligned memory block carries a 4-bit tag (`0-15`) in hardware tag RAM, and every pointer carries a 4-bit tag in bits `[59:56]`. On every load or store, the CPU checks that the two tags match, at near-zero cost.",
     standards: [
       "ARMv8.5-A / ARMv8.7-A Enhanced MTE (FEAT_MTE3 / FEAT_MTE_ASYNC)",
       "Android Memory Safety / Scudo MTE Baseline",
@@ -2158,9 +2158,9 @@ GLIBC_TUNABLES=glibc.mem.tagging=3 ./mte_uaf_test
     type: "Defensive",
     difficulty: "Expert",
     summary:
-      "Enforcing hardware memory encryption, integrity protection, and cryptographic remote attestation for enclaves or confidential VMs so even a compromised host OS or hypervisor cannot read or tamper with data in use.",
+      "Encrypt enclave and confidential VM memory with hardware keys, protect its integrity, and prove the exact booted code with remote attestation, so a compromised host OS or hypervisor cannot read or change data in use.",
     mentalModel:
-      "Traditional security stops at the OS kernel or cloud hypervisor: a malicious root admin or compromised host hypervisor can dump guest RAM directly. Confidential Computing TEEs move the trust boundary down into CPU silicon. The CPU memory controller encrypts enclave/VM pages with hardware-managed ephemeral keys (MKTME/AES-XTS), checks memory integrity/ownership (RMP in AMD SEV-SNP, PAMT in Intel TDX), and signs hardware measurements so remote clients verify the exact booted code before releasing secrets.",
+      "Normal security stops at the OS kernel or cloud hypervisor: a malicious root admin or compromised host can dump guest RAM directly. Trusted Execution Environments (TEEs) move the trust boundary into CPU silicon. The memory controller encrypts enclave and VM pages with hardware-held temporary keys (MKTME/AES-XTS), checks memory integrity and ownership (RMP in AMD SEV-SNP, PAMT in Intel TDX), and signs hardware measurements so remote clients verify the exact booted code before releasing secrets.",
     standards: [
       "Confidential Computing Consortium (CCC) Attestation Architecture",
       "AMD SEV-SNP & Intel TDX / SGX Hardware Specifications",
@@ -2326,9 +2326,9 @@ def verify_snp_policy(verified_claims: dict, expected_nonce: bytes,
     type: "Both",
     difficulty: "Intermediate",
     summary:
-      "Auditing compiled ELF/PE/Mach-O binaries for missing compiler/OS mitigations (NX, PIE, Canaries, Full RELRO, CFI) and running coverage-guided fuzzing with sanitizers to uncover memory corruption bugs before release.",
+      "Check compiled ELF/PE/Mach-O binaries for missing mitigations (NX, PIE, stack canaries, Full RELRO, CFI), and run coverage-guided fuzzing with sanitizers to find memory bugs before release.",
     mentalModel:
-      "Binary assurance combines static hardening verification with dynamic automated stress testing. `checksec` and `readelf` prove that compiler defenses are compiled in (catch-all safety net), while coverage-guided fuzzers (libFuzzer, AFL++) mutate inputs guided by edge coverage inside sanitizer-instrumented builds (ASan + UBSan) to trigger hidden parsing crashes, integer overflows, and UAFs before attackers ever see the binary.",
+      "Binary assurance means checking static hardening, then stress testing the program automatically. `checksec` and `readelf` prove that compiler defenses are compiled in (a broad safety net), while coverage-guided fuzzers (libFuzzer, AFL++) mutate inputs guided by code coverage inside sanitizer-instrumented builds (ASan + UBSan). This finds hidden parsing crashes, integer overflows, and use-after-free bugs before attackers see the binary.",
     standards: [
       "OWASP ASVS 5.0 V14.2",
       "NIST SP 800-218 (SSDF) PW.8",

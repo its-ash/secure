@@ -47,8 +47,8 @@ export function CodeBlock({
   };
 
   return (
-    <figure className="min-w-0 overflow-hidden rounded-2xl border border-border-strong bg-surface">
-      <figcaption className="flex items-center justify-between gap-2 border-b border-border-subtle bg-surface-muted/50 py-2.5 pr-2.5 pl-4">
+    <figure className="min-w-0 overflow-hidden rounded-card border border-border-subtle bg-code">
+      <figcaption className="flex items-center justify-between gap-2 border-b border-border-subtle bg-surface px-2.5 py-2 pl-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <span
             className={`size-2 shrink-0 rounded-full ${
@@ -56,11 +56,17 @@ export function CodeBlock({
             }`}
             aria-hidden="true"
           />
-          <span className="text-xs font-semibold text-foreground">{variantLabel}</span>
-          <span aria-hidden="true" className="text-border-strong">
+          <span
+            className={`font-mono text-xs font-semibold ${
+              variantTone === "attack" ? "text-offensive" : "text-defensive"
+            }`}
+          >
+            {variantLabel}
+          </span>
+          <span aria-hidden="true" className="text-border-ink">
             ·
           </span>
-          <span className="truncate font-mono text-xs text-muted-foreground">{filename}</span>
+          <span className="truncate font-mono text-xs text-cream-dim">{filename}</span>
           <span className="sr-only">Language: {language}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -98,9 +104,11 @@ export function CodeBlock({
         dangerouslySetInnerHTML={{ __html: highlightedHtml }}
       />
 
-      <div className="border-t border-border-subtle bg-surface px-4 py-3.5 text-sm leading-relaxed text-muted-foreground">
-        <span className="font-semibold text-foreground">Why it matters: </span>
-        <ProseText text={annotation} />
+      <div className="border-t border-border-subtle bg-surface px-4 py-3.5 text-sm leading-relaxed">
+        <span className="font-mono text-xs font-semibold tracking-wide text-cyan uppercase">{"// "}why it matters</span>
+        <p className="mt-1 reader-prose text-cream">
+          <ProseText text={annotation} />
+        </p>
       </div>
     </figure>
   );

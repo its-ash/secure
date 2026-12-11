@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Moon, Sun } from "lucide-react";
+import { MonitorCog } from "lucide-react";
 
 const STORAGE_KEY = "color-scheme";
 
@@ -16,8 +16,20 @@ function applySchemeToMeta(stored: string | null) {
   meta.content = stored === "light" ? "light" : "dark";
 }
 
+function ensureMeta(): HTMLMetaElement | null {
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "color-scheme";
+    meta.content = "dark";
+    document.head.appendChild(meta);
+  }
+  return meta;
+}
+
 export function ThemeToggle() {
   useEffect(() => {
+    ensureMeta();
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY) {
         applySchemeToMeta(e.newValue);
@@ -43,18 +55,12 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={handleToggle}
-      aria-label="Toggle color theme"
-      title="Toggle light or dark theme"
+      aria-label="Toggle terminal glow mode"
+      title="Toggle terminal glow mode"
       className="btn-square shrink-0"
     >
-      <span className="theme-icon-light-only items-center justify-center">
-        <Moon className="size-4" aria-hidden="true" />
-        <span className="sr-only">Switch to dark theme</span>
-      </span>
-      <span className="theme-icon-dark-only items-center justify-center">
-        <Sun className="size-4" aria-hidden="true" />
-        <span className="sr-only">Switch to light theme</span>
-      </span>
+      <MonitorCog className="size-4" aria-hidden="true" />
+      <span className="sr-only">Toggle terminal glow mode</span>
     </button>
   );
 }

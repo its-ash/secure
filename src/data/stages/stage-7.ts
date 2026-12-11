@@ -9,9 +9,9 @@ export const stage7Techniques: Technique[] = [
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Protecting confidentiality and integrity simultaneously using unique nonces, and encrypting data-encryption keys with Customer Master Keys (CMKs/KEKs) inside KMS/HSMs for efficient rotation.",
+      "Protecting confidentiality and integrity at the same time with unique nonces, and encrypting data keys with customer master keys (CMK/KEK) inside a KMS or HSM for cheap rotation.",
     mentalModel:
-      "Encryption without authentication leaves ciphertext malleable: an attacker who flips bits or exploits CBC padding oracles can forge plaintexts without knowing the key. Authenticated Encryption with Associated Data (AEAD) binds confidentiality, ciphertext integrity, and unencrypted context metadata (AAD) under one cryptographic tag, while envelope encryption keeps high-throughput Data Encryption Keys (DEKs) local to data and confines Key Encryption Keys (KEKs) inside a remote KMS or HSM.",
+      "Encryption without authentication leaves ciphertext malleable: an attacker who flips bits, or exploits a CBC padding oracle, can forge plaintext without the key. AEAD (Authenticated Encryption with Associated Data) binds confidentiality, ciphertext integrity, and unencrypted context metadata (AAD) under one tag. Envelope encryption keeps high-throughput DEKs near the data and holds KEKs inside a remote KMS or HSM. DEK means Data Encryption Key; KEK means Key Encryption Key.",
     standards: [
       "OWASP ASVS 5.0 V11 (Cryptography)",
       "OWASP Top 10:2025 A04 (Cryptographic Failures)",
@@ -22,44 +22,44 @@ export const stage7Techniques: Technique[] = [
     ],
     subtopics: [
       {
-        title: "AEAD Confidentiality, Tag Verification, and AAD Binding",
+        title: "AEAD Tag Verification and AAD Binding",
         explanation:
-          "AES-256-GCM and ChaCha20-Poly1305 pair a stream-like cipher with a universal hash MAC (GHASH or Poly1305) so any modification to ciphertext, IV, or Additional Authenticated Data (AAD) fails verification before plaintext is released.",
+          "AES-256-GCM and ChaCha20-Poly1305 pair a stream-like cipher with a universal hash MAC (GHASH or Poly1305). Any change to ciphertext, IV, or Additional Authenticated Data (AAD) fails verification before the plaintext is released.",
         keyMechanism:
-          "Binding tenant_id, record_id, and key_version in AAD stops confused-deputy ciphertext swapping across database rows or tenants even when they share a DEK.",
+          "Put tenant_id, record_id, and key_version into AAD. This stops ciphertext swapping between rows or tenants that share a DEK.",
       },
       {
         title: "Nonce Uniqueness and Birthday Bounds",
         explanation:
-          "AES-GCM uses a 96-bit nonce; reusing a (key, nonce) pair once leaks the XOR of two plaintexts and allows algebraic recovery of the GHASH authentication key (forbidden attack), collapsing both confidentiality and integrity.",
+          "AES-GCM uses a 96-bit nonce. Reusing a (key, nonce) pair once leaks the XOR of two plaintexts and lets the attacker compute the GHASH authentication key (the forbidden attack). Both confidentiality and integrity collapse.",
         keyMechanism:
-          "Under NIST SP 800-38D, random 96-bit nonces hit the 2^-32 collision probability bound after 2^32 (~4.29 billion) encryptions under one key, whereas 192-bit nonces (XChaCha20-Poly1305) or nonce-misuse-resistant AES-GCM-SIV extend safety margins dramatically.",
+          "Under NIST SP 800-38D, random 96-bit nonces hit the 2^-32 collision bound after 2^32 (about 4.29 billion) encryptions with one key. A 192-bit nonce (XChaCha20-Poly1305) or nonce-misuse-resistant AES-GCM-SIV extends safety margins much further.",
       },
       {
         title: "Envelope Encryption (DEK / KEK Separation)",
         explanation:
-          "Sending gigabytes of payload directly to a cloud KMS hits network latency and API rate limits. Envelope encryption generates a fresh 256-bit DEK per object or shard locally, encrypts the payload with AEAD, wraps the DEK via KMS Encrypt/GenerateDataKey, and stores the wrapped DEK alongside the ciphertext.",
+          "Sending gigabytes of payload to a cloud KMS adds latency and API rate limits. Instead: generate a fresh 256-bit DEK locally per object or shard, encrypt the payload with AEAD, wrap the DEK with KMS Encrypt or GenerateDataKey, and store it next to the ciphertext.",
         keyMechanism:
-          "Rotating the KEK only requires re-wrapping small DEKs (32 bytes each) or retaining historical KEK versions for decryption while encrypting new DEKs under the active KEK.",
+          "Rotating the KEK means re-wrapping small DEKs (32 bytes each), or keeping old KEK versions for decryption. New DEKs use the active KEK.",
       },
       {
         title: "Key Commitment and Multi-Key Ambiguity",
         explanation:
-          "Standard AES-GCM and ChaCha20-Poly1305 tags are not key-committing: an adversary who knows or chooses multiple keys can craft a single ciphertext that decrypts validly under two different keys to different plaintexts.",
+          "Standard AES-GCM and ChaCha20-Poly1305 tags are not key-committing: one ciphertext can decrypt to two different plaintexts under two different keys.",
         keyMechanism:
-          "Derive two subkeys with HKDF from the DEK (`enc_key` and `commit_key`), store `commitment = HMAC-SHA256(commit_key, nonce)` with the ciphertext, and check it in constant time before decrypting. AWS Encryption SDK 2.x does this by default with its committing suites (`REQUIRE_ENCRYPT_REQUIRE_DECRYPT`). This blocks invisible-salamander style attacks where one ciphertext opens to different plaintexts under different keys.",
+          "Derive two subkeys with HKDF from the DEK (`enc_key` and `commit_key`). Store `commitment = HMAC-SHA256(commit_key, nonce)` with the ciphertext, and check it in constant time before decrypting. AWS Encryption SDK 2.x does this by default with its committing suites (`REQUIRE_ENCRYPT_REQUIRE_DECRYPT`). This blocks invisible-salamander attacks.",
       },
       {
         title: "Unauthenticated Modes: CBC Padding Oracles and CTR Bit-Flipping",
         explanation:
-          "AES-CBC and AES-CTR give confidentiality only. If a server returns a different error, status code or timing for bad padding versus bad content, an attacker can decrypt any CBC ciphertext byte by byte (Vaudenay 2002, later POODLE and Lucky13). In CTR or CBC, flipping a ciphertext bit flips a predictable plaintext bit.",
+          "AES-CBC and AES-CTR give confidentiality only. If a server returns a different error, status code, or timing for bad padding versus bad content, an attacker can decrypt a CBC ciphertext byte by byte (Vaudenay 2002, later POODLE and Lucky13). In CTR or CBC, flipping a ciphertext bit flips a predictable plaintext bit.",
         keyMechanism:
           "Replace CBC/CTR with an AEAD mode. If a legacy format must keep CBC, use Encrypt-then-MAC (HMAC-SHA256 over IV || ciphertext with a separate key) and verify the MAC in constant time before any padding check. Tools like `padbuster` prove the oracle in a lab.",
       },
       {
         title: "KEK Rotation Semantics in Cloud KMS and Vault Transit",
         explanation:
-          "Rotation in a KMS creates new backing key material under the same key ID and keeps old versions for decryption. It does not re-encrypt anything. If old key material is suspected compromised, rotation alone does not protect DEKs already wrapped under it.",
+          "Rotation in a KMS creates new key material under the same key ID and keeps old versions for decryption. It does not re-encrypt anything. If old key material is compromised, rotation alone does not protect DEKs already wrapped under it.",
         keyMechanism:
           "AWS KMS: `EnableKeyRotation` with `RotationPeriodInDays` (90-2560) or `RotateKeyOnDemand`; use `ReEncrypt` to re-wrap DEKs without exposing plaintext. Vault Transit: `vault write -f transit/keys/app/rotate`, then `transit/rewrap/app` and raise `min_decryption_version` to retire old versions. GCP KMS: set a rotation period and disable or destroy old versions only after re-wrapping.",
       },
@@ -67,7 +67,7 @@ export const stage7Techniques: Technique[] = [
     practicalExample: {
       title: "Encrypting Multi-Tenant PII with AES-256-GCM Envelope Encryption and AAD Binding",
       scenario:
-        "A SaaS billing service encrypts stored tax IDs. A legacy implementation uses AES-256-CBC with a static IV derived from a global environment key and no authentication tag or tenant binding.",
+        "A SaaS billing service encrypts stored tax IDs. A legacy build uses AES-256-CBC with a static IV, a global env key, no auth tag, and no tenant binding.",
       vulnerableOrAttack: {
         language: "typescript",
         filename: "vulnerable-crypto.ts",
@@ -85,7 +85,7 @@ export function encryptTaxId(taxId: string): string {
   return enc.toString("base64");
 }`,
         annotation:
-          "Static IV leaks equality, raw CBC lacks integrity verification, and a single global key cannot be rotated cleanly or scoped per tenant.",
+          "A static IV leaks equality, raw CBC has no integrity check, and one global key cannot rotate cleanly or scope per tenant.",
       },
       hardenedOrDefense: {
         language: "typescript",
@@ -180,52 +180,52 @@ export async function decryptTaxId(
   }
 }`,
         annotation:
-          "Each record gets a fresh KMS-generated DEK and a random 96-bit nonce. AES-256-GCM authenticates the ciphertext and binds tenantId, recordId and purpose through AAD, while KMS EncryptionContext binds the wrapped DEK to the tenant. Decrypt pins the KEK ARN, enforces 12-byte IV and 16-byte tag lengths, and zeroes the real DEK buffer.",
+          "Each record gets a fresh KMS-generated DEK and a random 96-bit nonce. AES-256-GCM authenticates the ciphertext and binds tenantId, recordId, and purpose through AAD. KMS EncryptionContext binds the wrapped DEK to the tenant. Decrypt pins the KEK ARN, checks IV and tag lengths, and zeroes the real DEK buffer.",
       },
       walkthrough: [
-        "Input IDs are validated against a strict pattern, then KMS GenerateDataKey returns a fresh 256-bit DEK in plaintext (for local use) and wrapped under the non-exportable KEK with an EncryptionContext.",
-        "AES-256-GCM encrypts the tax ID with a random 12-byte IV and binds tenantId and recordId through `setAAD()`, so a ciphertext copied to another tenant or row fails tag verification.",
-        "The `finally` block zeroes the SDK-owned DEK buffer. Calling `Buffer.from(dek)` would allocate a copy and leave the real key bytes in memory.",
-        "On decrypt, the envelope version and IV/tag lengths are checked, KMS Decrypt is called with an explicit `KeyId` and the same EncryptionContext, and `decipher.final()` throws if any bit of ciphertext, IV, AAD or tag was altered.",
-        "Old records stay readable after KEK rotation because KMS keeps prior key versions; a compromise response re-wraps DEKs with `ReEncrypt`.",
+        "KMS GenerateDataKey validates the input IDs, then returns a fresh 256-bit DEK in plaintext (for local use) and wrapped under the non-exportable KEK with an EncryptionContext.",
+        "AES-256-GCM encrypts the tax ID with a random 12-byte IV and binds tenantId and recordId through `setAAD()`. A ciphertext copied to another tenant or row fails tag verification.",
+        "The `finally` block zeroes the SDK-owned DEK buffer. `Buffer.from(dek)` would allocate a copy and leave the real key bytes in memory.",
+        "On decrypt, the envelope version and IV/tag lengths are checked, KMS Decrypt runs with an explicit `KeyId` and the same EncryptionContext, and `decipher.final()` throws if any bit of ciphertext, IV, AAD, or tag changed.",
+        "After KEK rotation, old records stay readable because KMS keeps prior key versions. A compromise response re-wraps DEKs with `ReEncrypt`.",
       ],
     },
     caveats: [
       {
         title: "DEK Caching vs. Per-Record KMS Cost",
         detail:
-          "Calling KMS GenerateDataKey on every row works for low-volume PII but adds ~5-20 ms and API cost at high throughput. Use a short-lived local Data Key Cache (e.g., AWS Encryption SDK Caching CMM) bounded by both TTL (minutes) and max messages encrypted (< 2^32, typically <= 100,000) or use HKDF per-message subkey derivation.",
+          "Calling KMS GenerateDataKey on every row works for low-volume PII but adds about 5-20 ms and API cost at high throughput. Use a short-lived local Data Key Cache (e.g., AWS Encryption SDK Caching CMM) bounded by TTL (minutes) and max messages (< 2^32, typically <= 100,000), or derive a per-message subkey with HKDF.",
       },
       {
         title: "Streaming Decryption Releases Unverified Plaintext",
         detail:
-          "In AES-GCM, the authentication tag is only verified at decipher.final(). Never stream decrypted chunks to a client or parser before final() succeeds, or attackers can exploit unauthenticated partial plaintext chunks.",
+          "In AES-GCM, the tag is verified only at decipher.final(). Never stream decrypted chunks to a client or parser before final() succeeds, or attackers can exploit unauthenticated partial plaintext.",
       },
       {
         title: "Ciphertext Length Still Leaks Metadata",
         detail:
-          "AEAD hides plaintext content, not plaintext length. For sensitive fixed-domain values (passwords, boolean flags, short IDs), pad plaintexts to fixed buckets before encryption to avoid traffic-analysis or record-type inference.",
+          "AEAD hides plaintext content, not plaintext length. For sensitive fixed-domain values (passwords, boolean flags, short IDs), pad plaintexts to fixed buckets before encryption to block traffic analysis or record-type guessing. Padding means adding bytes so all values reach the same length.",
       },
     ],
     edgeCases: [
       {
         title: "AES-GCM 96-Bit Random Nonce Birthday Bound at High Volume",
         scenario:
-          "A high-throughput telemetry pipeline encrypts 500,000 events/sec using a single shared DEK and random 96-bit AES-GCM nonces; within ~2.4 hours it crosses 2^32 messages, risking a catastrophic nonce collision.",
+          "A high-throughput telemetry pipeline encrypts 500,000 events/sec with one shared DEK and random 96-bit AES-GCM nonces. Within about 2.4 hours it crosses 2^32 messages, and a nonce collision becomes likely.",
         mitigation:
-          "Switch to XChaCha20-Poly1305 (192-bit nonce, safe up to ~2^64 random messages) or AES-GCM-SIV (RFC 8452, deterministic/nonce-misuse-resistant), or enforce deterministic monotonic 96-bit counters / HKDF per-message keys with hard re-key thresholds well below 2^32.",
+          "Switch to XChaCha20-Poly1305 (192-bit nonce, safe up to about 2^64 random messages) or AES-GCM-SIV (RFC 8452, nonce-misuse-resistant). Or use deterministic monotonic 96-bit counters, or HKDF per-message keys with hard re-key thresholds well below 2^32.",
       },
       {
         title: "VM Snapshot Rollback or Container Clone Replaying Nonces",
         scenario:
-          "An application uses a deterministic counter nonce persisted in memory or local disk; a VM snapshot restore rolls the counter back while reusing the same DEK, replaying identical (key, nonce) pairs.",
+          "An application uses a deterministic counter nonce saved in memory or on disk. A VM snapshot restore rolls the counter back, the same DEK stays in use, and identical (key, nonce) pairs repeat.",
         mitigation:
-          "Never rely solely on software counters across stateful snapshots without rotating the key on boot, or combine a fresh 96-bit CSPRNG salt per boot with HKDF key derivation so every process restart establishes a unique subkey.",
+          "Never rely on software counters alone across stateful snapshots. Rotate the key on boot, or mix a fresh 96-bit CSPRNG salt per boot with HKDF key derivation so each restart gets a unique subkey.",
       },
       {
         title: "Truncated GCM Authentication Tags",
         scenario:
-          "A developer sets `authTagLength` to 4 or 8 bytes to save database space, enabling online forgery attempts at 1-in-2^32 or allowing GHASH key weaknesses.",
+          "A developer sets `authTagLength` to 4 or 8 bytes to save database space. This allows online forgery trials at 1 in 2^32 and can expose GHASH key weaknesses.",
         mitigation:
           "Always require full 128-bit (16-byte) authentication tags for AES-GCM and Poly1305.",
       },
@@ -234,22 +234,22 @@ export async function decryptTaxId(
       {
         source: "Cloud KMS / HSM audit logs",
         signal:
-          "Alerts on `Decrypt` calls with unexpected `EncryptionContext` mismatches, abnormal `GenerateDataKey` spikes, or key policy changes granting wildcard principals.",
+          "Alerts on `Decrypt` calls with unexpected `EncryptionContext` mismatches, abnormal `GenerateDataKey` spikes, or key policy changes that grant wildcard principals.",
       },
       {
         source: "Application & crypto telemetry",
         signal:
-          "Elevated AEAD `InvalidTag` verification failures (indicating ciphertext tampering, AAD tenant mismatch, or key-version drift) or cached DEK counters nearing re-key limits.",
+          "Elevated AEAD `InvalidTag` failures (ciphertext tampering, AAD tenant mismatch, or key-version drift) or cached DEK counters near re-key limits.",
       },
       {
         source: "SAST / CI pipeline logs",
         signal:
-          "Build policy alerts on unauthenticated cipher modes (`aes-*-cbc`, `aes-*-ctr`, `aes-*-ecb`), static IVs, or truncated GCM tag lengths (< 16 bytes).",
+          "Build policy alerts on unauthenticated cipher modes (`aes-*-cbc`, `aes-*-ctr`, `aes-*-ecb`), static IVs, or truncated GCM tags (< 16 bytes).",
       },
     ],
     handsOnPractice: {
       labIdea:
-        "Implement a small envelope-encryption CLI on `localhost` in Python (using `cryptography` `AESGCM` and a simulated KMS key wrapper) and test that flipping 1 bit in ciphertext or swapping `tenantId` in AAD triggers `InvalidTag` before any plaintext is returned.",
+        "Implement a small envelope-encryption CLI on `localhost` in Python (with `cryptography` `AESGCM` and a simulated KMS key wrapper). Test that flipping 1 bit in ciphertext, or swapping `tenantId` in AAD, triggers `InvalidTag` before any plaintext is returned.",
       tools: [
         "Python cryptography (AESGCM / AESGCMSIV)",
         "Node.js node:crypto",
@@ -257,10 +257,10 @@ export async function decryptTaxId(
         "OpenSSL 3.x",
       ],
       verificationSteps: [
-        "Encrypt two identical plaintexts under the same DEK and verify ciphertexts and 12-byte nonces differ.",
-        "Mutate one byte in the stored AAD JSON (e.g., `tenantId`) and confirm decryption throws `InvalidTag` with zero bytes returned.",
-        "Flip one bit in the ciphertext or 16-byte auth tag and confirm decryption fails before releasing any plaintext bytes.",
-        "Confirm the plaintext DEK buffer is zeroed after wrapping and that re-wrapping the DEK under a rotated KEK decrypts the original ciphertext without re-encrypting the payload.",
+        "Encrypt two identical plaintexts under the same DEK. Confirm the ciphertexts and 12-byte nonces differ.",
+        "Mutate one byte in the stored AAD JSON (e.g., `tenantId`). Confirm decryption throws `InvalidTag` and returns zero bytes.",
+        "Flip one bit in the ciphertext or the 16-byte auth tag. Confirm decryption fails before releasing any plaintext bytes.",
+        "Confirm the plaintext DEK buffer is zeroed after wrapping, and that a DEK re-wrapped under a rotated KEK still decrypts the original ciphertext without re-encrypting the payload.",
       ],
     },
     relatedIds: [92, 94, 95, 18],
@@ -273,9 +273,9 @@ export async function decryptTaxId(
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Verifying file/message integrity and authenticity using collision-resistant hashes (SHA-256+), keyed MACs, and modern asymmetric signatures while retiring MD5, SHA-1, DES, and RC4.",
+      "Verifying file and message integrity and authenticity with collision-resistant hashes (SHA-256 and up), keyed MACs, and modern asymmetric signatures, while retiring MD5, SHA-1, DES, and RC4.",
     mentalModel:
-      "Hashing, MACs, and digital signatures solve three distinct trust problems. Unkeyed hashes (SHA-256, SHA-3) detect accidental corruption against a known digest, HMACs prove symmetric authenticity between parties sharing a secret key without length-extension flaws, and asymmetric signatures (Ed25519, ECDSA P-256) give non-repudiable verification to anyone holding only a public key.",
+      "Hashing, MACs, and digital signatures solve three separate trust problems. Unkeyed hashes (SHA-256, SHA-3) detect accidental change against a known digest. MACs prove symmetric authenticity between parties that share a secret key, without length-extension flaws. Asymmetric signatures (Ed25519, ECDSA P-256) give non-repudiable verification to anyone holding only a public key. A MAC is a keyed hash: it needs a secret key.",
     standards: [
       "FIPS 180-4 / FIPS 202 (SHA-2 / SHA-3)",
       "FIPS 198-1 (HMAC)",
@@ -287,21 +287,21 @@ export async function decryptTaxId(
       {
         title: "Unkeyed Hashing vs. Length-Extension Attacks",
         explanation:
-          "Merkle-Damgard hashes (MD5, SHA-1, SHA-256, SHA-512) process input in blocks and output their internal compression state. Naive constructions like SHA256(secret || message) let attackers compute SHA256(secret || message || padding || extra) without knowing the secret.",
+          "Merkle-Damgard hashes (MD5, SHA-1, SHA-256, SHA-512) process input in blocks and output their internal compression state. Naive builds like SHA256(secret || message) let attackers compute SHA256(secret || message || padding || extra) without the secret.",
         keyMechanism:
-          "HMAC-SHA256 applies nested inner and outer padded keys (H((K ^ opad) || H((K ^ ipad) || m))) to defeat length extension; SHA-3 (Keccak sponge) and BLAKE3 are also immune to length extension.",
+          "HMAC-SHA256 applies nested inner and outer padded keys (H((K ^ opad) || H((K ^ ipad) || m))) to defeat length extension. SHA-3 (Keccak sponge) and BLAKE3 are also immune to length extension.",
       },
       {
         title: "Constant-Time MAC Verification",
         explanation:
-          "Comparing two HMAC digests with == or === short-circuits on the first mismatched byte. Over low-jitter local links or repeated webhook probes, attackers can measure nanosecond timing differences to forge a valid MAC byte-by-byte.",
+          "Comparing two HMAC digests with == or === stops at the first mismatched byte. Over low-jitter local links or repeated webhook probes, attackers can measure nanosecond timing differences and forge a valid MAC byte by byte.",
         keyMechanism:
-          "Always validate fixed-length MAC buffers using constant-time equality primitives such as Python hmac.compare_digest() or Node.js crypto.timingSafeEqual() after verifying equal byte lengths.",
+          "Always validate fixed-length MAC buffers with constant-time equality primitives such as Python hmac.compare_digest() or Node.js crypto.timingSafeEqual(), after checking equal byte lengths.",
       },
       {
         title: "Password Hashing vs. Fast Cryptographic Hashes",
         explanation:
-          "SHA-256 and HMAC-SHA256 are designed for maximum hardware throughput (billions of hashes/sec on GPUs), making them unsafe for low-entropy user passwords even with per-user salts.",
+          "SHA-256 and HMAC-SHA256 support maximum hardware speed (billions of hashes/sec on GPUs). They are unsafe for low-entropy user passwords, even with per-user salts.",
         keyMechanism:
           "Use memory-hard Key Derivation Functions (Argon2id per OWASP ASVS 5.0, or scrypt/bcrypt where FIPS compatibility dictates PBKDF2-HMAC-SHA256 with high iteration counts) for passwords, reserving SHA-256/HKDF for high-entropy secrets and data integrity.",
       },
@@ -403,7 +403,7 @@ def verify_webhook(
         scenario:
           "A developer calls crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b)) where attacker-controlled b has a different length; Node.js throws RangeError immediately, leaking expected MAC length or crashing the request handler.",
         mitigation:
-          "Check exact byte lengths before calling timingSafeEqual, or compare SHA-256 hashes of both values if variable-length secrets are ever compared.",
+          "Check exact byte lengths before calling timingSafeEqual, or compare SHA-256 digests of both values if variable-length secrets must be compared.",
       },
       {
         title: "Ed25519 Context Separation and ZIP-215 / Cofactor Ambiguity",

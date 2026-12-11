@@ -55,7 +55,7 @@ const globalForShiki = globalThis as unknown as {
 async function getHighlighterInstance(): Promise<Highlighter> {
   if (!globalForShiki.__secMasteryHighlighterPromise) {
     globalForShiki.__secMasteryHighlighterPromise = createHighlighter({
-      themes: ["github-light", "github-dark"],
+      themes: ["vesper", "github-dark"],
       langs: [...BUNDLED_LANGS],
     });
   }
@@ -77,8 +77,8 @@ export async function highlightCode(code: string, language: string): Promise<str
     return highlighter.codeToHtml(code, {
       lang,
       themes: {
-        light: "github-light",
-        dark: "github-dark",
+        light: "github-dark",
+        dark: "vesper",
       },
       defaultColor: false,
     });
@@ -86,8 +86,8 @@ export async function highlightCode(code: string, language: string): Promise<str
     return highlighter.codeToHtml(code, {
       lang: "plaintext",
       themes: {
-        light: "github-light",
-        dark: "github-dark",
+        light: "github-dark",
+        dark: "vesper",
       },
       defaultColor: false,
     });

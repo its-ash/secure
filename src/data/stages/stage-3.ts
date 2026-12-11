@@ -9,9 +9,9 @@ export const stage3Techniques: Technique[] = [
     type: "Offensive",
     difficulty: "Foundation",
     summary:
-      "Discovering live hosts, exposed TCP/UDP services, TLS virtual hosts, and OS network stacks using passive OSINT and active packet probing.",
+      "Find live hosts, open TCP and UDP ports, TLS virtual hosts, and operating system network stacks with passive public data and active probes.",
     mentalModel:
-      "Every network service leaves an observable footprint before authentication even begins: public registries and Certificate Transparency (CT) logs leak domain topology passively, while TCP/IP stack implementations differ in subtle RFC edge behaviors (initial TTL, TCP window scaling, ICMP error rates, and TLS cipher ordering) that reveal host identity under active probing. Reconnaissance maps the defender's implicit perimeter assumptions against actual reachable attack surface.",
+      "Each network service shows itself before login. Public registries and Certificate Transparency (CT) logs give you domain data without contact with the target. Active probes then show host type: packet behavior like initial time to live (TTL), TCP window size, internet control message error rates, and TLS cipher order differs by stack. Recon shows where the real attack surface differs from what defenders assume.",
     standards: [
       "MITRE ATT&CK T1595 (Active Scanning)",
       "MITRE ATT&CK T1596 (Search Open Technical Databases)",
@@ -187,9 +187,9 @@ sysctl -w net.ipv4.icmp_ratelimit=100`,
     type: "Both",
     difficulty: "Foundation",
     summary:
-      "Recording and dissecting raw network frames using tcpdump, Wireshark, Zeek, and Suricata to inspect protocol state, carve payloads, and detect C2 beacons.",
+      "Record and read raw network packets with tcpdump, Wireshark, Zeek, and Suricata. Study protocol state, extract payloads, and find C2 beacons.",
     mentalModel:
-      "Logs from applications and firewalls are curated summaries written by software that an attacker may bypass or crash; raw packets on a network TAP or SPAN port are ground truth of what crossed the wire. Deep Packet Inspection separates protocol parsing (Zeek's event-driven session metadata) from signature/behavioral matching (Suricata's multi-pattern inspection), turning transient wire bytes into durable forensic timelines.",
+      "Application and firewall logs are summaries. An attacker can bypass or crash the software that writes them. Raw packets from a network TAP or SPAN port show what truly crossed the wire. Deep Packet Inspection (DPI) splits the work in two: Zeek parses protocols into session metadata, and Suricata matches signatures and behavior. Together they turn brief wire bytes into a lasting forensic record.",
     standards: [
       "MITRE D3FEND D3-NTA (Network Traffic Analysis)",
       "MITRE D3FEND D3-NTF (Network Traffic Filtering)",
@@ -370,9 +370,9 @@ app-layer:
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Fingerprinting TLS clients (JA4), servers (JA4S), HTTP headers (JA4H), latency (JA4L), TCP stacks (JA4T), SSH (JA4SSH), and DHCP (JA4D) to spot C2 and bots without TLS decryption.",
+      "Fingerprint TLS clients (JA4), servers (JA4S), HTTP headers (JA4H), latency (JA4L), TCP stacks (JA4T), SSH (JA4SSH), and DHCP (JA4D) to find C2 and bots without TLS decryption.",
     mentalModel:
-      "Encrypting a payload hides what is said, not how the client and server negotiate the channel. Every TLS library, HTTP client, SSH implementation, and OS kernel advertises distinct cleartext negotiation preferences (cipher order, ALPN, extensions, TCP options, packet cadence). JA4+ normalizes and sorts volatile fields like TLS GREASE and randomized extension ordering into human-readable structured fingerprints (a_b_c) so defenders can detect malware C2, headless bots, and TLS interception gaps without breaking end-to-end encryption.",
+      "Encryption hides what is said. It does not hide how client and server set up the channel. Each TLS library, HTTP client, SSH tool, and operating system kernel shows its own clear text preferences: cipher order, ALPN, extensions, TCP options, and packet rhythm. JA4+ sorts volatile values like TLS GREASE into a stable structured fingerprint (a_b_c). Defenders then spot malware C2, headless bots, and TLS interception gaps while end-to-end encryption stays intact.",
     standards: [
       "FoxIO JA4+ Network Fingerprinting Specification",
       "RFC 8446 (TLS 1.3) & RFC 8701 (GREASE)",
@@ -548,9 +548,9 @@ with socket.create_connection(("198.51.100.42", 443), timeout=5) as sock:
     type: "Offensive",
     difficulty: "Intermediate",
     summary:
-      "Injecting forged ARP, DHCP, or local name-resolution replies on a broadcast domain to intercept traffic (MITM), exhaust address pools, or redirect victims to attacker-controlled gateways.",
+      "Send forged ARP, DHCP, or local name lookup replies inside a broadcast domain. Intercept traffic (MITM), fill address pools, or send victims to an attacker gateway.",
     mentalModel:
-      "Layer 2 Ethernet switching and IPv4 LAN bootstrapping were designed for cooperative, trust-all-peers networks: ARP is stateless and unauthenticated (hosts accept unsolicited ARP replies overwriting their cache), and DHCP clients accept the fastest Offer packet from any responder on the broadcast domain. Whoever wins the race to bind an IP or default gateway at Layer 2 controls all subsequent Layer 3 routing on that VLAN.",
+      "Layer 2 Ethernet switching and IPv4 LAN setup assume all peers cooperate. The Address Resolution Protocol (ARP) is stateless and unauthenticated, so hosts accept any reply and overwrite their cache. DHCP clients take the fastest Offer packet from any responder on the segment. Whoever wins the race to bind an IP or default gateway at Layer 2 then controls all Layer 3 routing on that VLAN.",
     standards: [
       "MITRE ATT&CK T1557.002 (ARP Cache Poisoning)",
       "MITRE ATT&CK T1557.001 (LLMNR/NBT-NS Poisoning)",
@@ -727,9 +727,9 @@ sniff(iface="eth0", filter="arp", prn=inspect_arp, store=False)`,
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Preventing rogue LAN devices and Layer 2 spoofing on wired/wireless access ports via IEEE 802.1X EAP-TLS, DHCP Snooping, Dynamic ARP Inspection (DAI), IP Source Guard, and IPv6 RA Guard.",
+      "Stop rogue LAN devices and Layer 2 spoofing on wired and wireless access ports with IEEE 802.1X EAP-TLS, DHCP Snooping, Dynamic ARP Inspection (DAI), IP Source Guard, and IPv6 RA Guard.",
     mentalModel:
-      "Access switches are the physical trust boundary of a campus or data center network. Rather than trusting any device that plugs into an Ethernet jack, switch port hardening constructs an authoritative hardware state machine: first authenticate the endpoint cryptographically (802.1X), then allow only legitimate DHCP leases from trusted uplink ports to populate a binding table (DHCP Snooping), and finally force every ARP frame (DAI) and IP packet (IP Source Guard) from an untrusted port to match that table.",
+      "Access switches form the physical trust boundary of a campus or data center network. Do not trust any device that plugs into an Ethernet jack. Build an ordered state machine instead. First authenticate the endpoint with 802.1X. Next, DHCP Snooping accepts leases only from trusted uplink ports and fills a binding table. Last, Dynamic ARP Inspection (DAI) and IP Source Guard check every ARP frame and IP packet from untrusted ports against that table.",
     standards: [
       "IEEE 802.1X-2020 (Port-Based Network Access Control)",
       "RFC 5216 (EAP-TLS) & TLS 1.3 EAP-TLS (RFC 9190)",
@@ -925,9 +925,9 @@ interface GigabitEthernet1/0/12
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Partitioning flat networks into isolated security zones and workload-level default-deny microsegments while enforcing strict outbound egress allowlists to block lateral movement and C2 callbacks.",
+      "Split flat networks into isolated security zones and per-workload default-deny microsegments. Enforce strict outbound allowlists to block lateral movement and C2 callbacks.",
     mentalModel:
-      "Perimeter firewalls only guard north-south traffic entering or leaving the organization; once a single endpoint is phished or one internet-facing service is compromised, a flat internal network gives the attacker unobstructed east-west reachability to domain controllers, databases, and backup servers. Microsegmentation assumes breach by enforcing default-deny policies down to individual workloads and blocking unexpected outbound connections (egress filtering) so compromised servers cannot pull payloads or beacon to arbitrary C2 IPs.",
+      "Perimeter firewalls guard only traffic that enters or leaves the organization. Once one endpoint gets phished or one public service breaks, a flat internal network gives the attacker a clear path to domain controllers, databases, and backup servers. Microsegmentation assumes breach. It applies default-deny policy to each workload and filters outbound traffic, so compromised servers cannot pull payloads or beacon to arbitrary C2 IPs.",
     standards: [
       "NIST SP 800-207 (Zero Trust Architecture)",
       "NIST SP 800-125B (Secure Virtual Network Configurations)",
@@ -1116,9 +1116,9 @@ table inet workload_guard {
     type: "Both",
     difficulty: "Intermediate",
     summary:
-      "Routing traffic through a dual-homed compromised host into isolated internal subnets via SSH forwarding, Chisel SOCKS5, and covert DNS/HTTPS tunnels, and detecting unauthorized egress tunnels.",
+      "Route traffic through a dual-homed compromised host into isolated internal subnets with SSH forwarding, Chisel SOCKS5, and covert DNS or HTTPS tunnels. Detect unauthorized egress tunnels.",
     mentalModel:
-      "Segmentation isolates internal subnets from direct external routing, so attackers use a compromised foothold as a user-space proxy to relay TCP/UDP streams across the trust boundary. Every tunneling tool ultimately leaves two detectable artifacts: an anomalous outbound transport channel (long-lived HTTPS/WebSocket, SSH outbound, or high-entropy DNS) and unusual internal fan-out from the pivot host's process table to ports it normally never contacts.",
+      "Segmentation cuts internal subnets off from direct external routing. Attackers therefore use a compromised host as a user-space proxy to relay TCP and UDP streams across the trust boundary. Each tunneling tool leaves two detectable signs: an odd outbound channel (long-lived HTTPS or WebSocket, outbound SSH, or high-entropy DNS) and unusual internal fan-out from the pivot host process table to ports it never contacts at other times.",
     standards: [
       "MITRE ATT&CK T1090 (Proxy: Internal / Multi-hop)",
       "MITRE ATT&CK T1572 (Protocol Tunneling)",
@@ -1289,9 +1289,9 @@ level: high`,
     type: "Defensive",
     difficulty: "Expert",
     summary:
-      "Preventing BGP prefix hijacks and accidental route leaks via RPKI Route Origin Validation (ROV), IRR filtering, BGPsec/ASPA awareness, and protecting router CPUs via Control Plane Policing (CoPP).",
+      "Stop BGP (Border Gateway Protocol) prefix hijacks and route leaks. Apply RPKI (Resource Public Key Infrastructure) Route Origin Validation, IRR filters, BGPsec and ASPA, and CoPP (Control Plane Policing) to guard router CPUs.",
     mentalModel:
-      "BGP routes the internet on mutual verbal trust: without cryptographic verification, any Autonomous System (AS) can announce a more-specific prefix (/24 inside someone else's /16) or leak transit routes, pulling global traffic into an attacker's or misconfigured ISP's path. Meanwhile, a router's forwarding ASIC handles terabits per second in hardware, but its control-plane CPU handles only thousands of packets per second; CoPP isolates that slow-path CPU from volumetric floods so management and BGP keepalives never collapse.",
+      "BGP trusts route reports from other networks. Without verification, any network can announce a /24 inside another /16 or leak transit routes. Global traffic then follows the wrong path. Router hardware forwards packets at terabit speed, but its control-plane CPU handles only thousands. CoPP filters flood traffic before it reaches the CPU.",
     standards: [
       "RFC 6811 (RPKI Route Origin Validation)",
       "RFC 8205 (BGPsec) & draft-ietf-sidrops-aspa-verification",
@@ -1467,9 +1467,9 @@ route-map TRANSIT-IN permit 30
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Blocking C2/phishing domains via Protective DNS (RPZ) sinkholing, catching high-entropy DNS tunneling, and locking domain registrars and TLS issuance with DNSSEC, CAA records, and EPP registry locks.",
+      "Block C2 and phishing domains with Protective DNS and Response Policy Zone sinkholes. Detect DNS tunneling with entropy analysis. Lock the domain registrar and certificate issuance with DNSSEC, CAA (Certification Authority Authorization) records, and EPP (Extensible Provisioning Protocol) registry locks.",
     mentalModel:
-      "Nearly every stage of an attack - phishing lures, dropper staging, C2 beaconing, and data exfiltration - passes through DNS before a TCP packet ever leaves the building, making Protective DNS (PDNS) a universal control plane. Equally critical, the domain registrar and authoritative DNS zone sit above TLS and email security: an attacker who compromises a registrar account can repoint MX/A records, issue valid DV TLS certificates, and intercept all corporate traffic unless protected by EPP registry locks, DNSSEC, and CAA records.",
+      "Every attack stage sends DNS queries before it opens a TCP connection. So Protective DNS (PDNS) blocks one channel that every attacker must use. The registrar and DNS zone sit above TLS and email security. An attacker who takes a registrar account can repoint MX and A records, get valid TLS certificates, and intercept all company traffic. EPP registry locks, DNSSEC, and CAA records stop that takeover.",
     standards: [
       "CISA Protective DNS (PDNS) Guidance",
       "RFC 8659 (DNS Certification Authority Authorization - CAA)",
@@ -1643,9 +1643,9 @@ def scan_dns_record(line: str) -> None:
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Stopping domain spoofing, Business Email Compromise (BEC), and STARTTLS downgrade attacks by combining SPF IP authorization, DKIM cryptographic signing, DMARC p=reject alignment, ARC forwarding preservation, MTA-STS transport security, TLS-RPT telemetry, and BIMI brand verification.",
+      "Stop domain spoofing and Business Email Compromise. Block STARTTLS downgrade attacks. Combine SPF (Sender Policy Framework) IP allowlists, DKIM (DomainKeys Identified Mail) signing, DMARC `p=reject`, ARC (Authenticated Received Chain) for forwarding, MTA-STS, TLS-RPT reporting, and BIMI brand marks.",
     mentalModel:
-      "Classic SMTP has no built-in sender verification and negotiates TLS opportunistically over plaintext STARTTLS, letting attackers forge the visible `From:` header and active MITM proxies strip TLS encryption. Modern email security builds two complementary stacks: an identity stack (SPF + DKIM + DMARC verifying that the visible `From:` domain aligns with an authenticated mail path, with ARC preserving trust across mailing-list forwarders) and a transport stack (MTA-STS + TLS-RPT preventing STARTTLS downgrade attacks).",
+      "Basic SMTP does not verify senders. It sets up encryption with plaintext STARTTLS, so an attacker can forge the `From:` header or strip the TLS upgrade. Modern email protection uses two stacks. An identity stack proves the `From:` domain matches an authenticated mail path: SPF, DKIM, DMARC, with ARC keeping that trust through forwarders. A transport stack, MTA-STS plus TLS-RPT, stops the downgrade attacks.",
     standards: [
       "RFC 7208 (SPF) & RFC 6376 (DKIM)",
       "RFC 7489 (DMARC) & RFC 8617 (ARC)",

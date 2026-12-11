@@ -5,15 +5,15 @@ import { getStageGuide } from "@/data/learning";
 import { ProseText } from "@/components/ProseText";
 
 const STAGE_DOTS = [
-  "#f1e05a",
-  "#dea584",
-  "#3572A5",
+  "#00ff9d",
+  "#22d3ee",
+  "#fde047",
+  "#e879f9",
+  "#fb923c",
+  "#ff6b6b",
   "#4ade80",
   "#38bdf8",
-  "#c084fc",
-  "#f87171",
-  "#fb923c",
-  "#2dd4bf",
+  "#f472b6",
   "#a78bfa",
 ];
 
@@ -56,9 +56,9 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
       <div className="max-w-[68ch] space-y-2">
         <h2
           id="stage-playbook-heading"
-          className="display-heading text-3xl text-foreground sm:text-4xl"
+          className="display-heading text-3xl text-cream sm:text-4xl"
         >
-          Implement, prevent, detect
+          <span className="text-accent">$</span> implement, prevent, detect
         </h2>
         <p className="text-sm leading-relaxed font-medium text-pretty text-muted-foreground sm:text-base">
           Every stage below answers the same three questions in engineering terms, then shows one
@@ -95,7 +95,7 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
                       />
                     </span>
                     <span className="space-y-0.5">
-                      <span className="block display-heading text-lg leading-tight text-foreground">
+                      <span className="block display-heading text-lg leading-tight text-cream">
                         {stage.shortTitle}
                       </span>
                       <span className="block font-mono text-xs font-medium text-muted-foreground tabular-nums">
@@ -112,8 +112,8 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
                   </span>
                 </summary>
 
-                <div className="space-y-5 border-t border-border-subtle bg-canvas/55 px-5 pt-5 pb-6">
-                  <p className="max-w-[68ch] text-sm leading-relaxed font-medium text-foreground">
+                  <div className="space-y-5 border-t border-border-subtle bg-canvas/60 px-5 pt-5 pb-6">
+                  <p className="max-w-[68ch] text-sm leading-relaxed font-medium text-cream">
                     <ProseText text={guide.threatInOneLine} />
                   </p>
 
@@ -135,7 +135,7 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
                             {guide[column.key].map((item) => (
                               <li
                                 key={item}
-                                className="text-sm leading-relaxed text-foreground"
+                                className="text-sm leading-relaxed text-cream"
                               >
                                 <ProseText text={item} />
                               </li>
@@ -148,7 +148,7 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
 
                   {caveat && edge && (
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                      <div className="rounded-xl border border-border-subtle bg-warn-soft p-4">
+                      <div className="rounded-card border border-warn/30 border-l-2 border-l-warn bg-warn-soft/40 p-4">
                         <p className="flex items-center gap-2 font-mono text-[11px] font-bold tracking-wider text-foreground uppercase">
                           <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
                           Caveat to plan for
@@ -194,14 +194,14 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
                     </div>
                   )}
 
-                  <div className="rounded-control border border-border-strong bg-surface px-4 py-3">
-                    <p className="font-mono text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-                      Misconception this stage corrects
+                  <div className="rounded-control border border-border-strong bg-code px-4 py-3">
+                    <p className="font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
+                      misconception this stage corrects
                     </p>
-                    <p className="mt-1 text-sm font-bold text-foreground">
+                    <p className="mt-1 text-sm font-bold text-cream">
                       {guide.misconception.title}
                     </p>
-                    <p className="mt-1 max-w-[68ch] text-sm leading-relaxed text-foreground">
+                    <p className="mt-1 max-w-[68ch] text-sm leading-relaxed text-cream">
                       <ProseText text={guide.misconception.detail} />
                     </p>
                   </div>

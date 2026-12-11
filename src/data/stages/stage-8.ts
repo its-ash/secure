@@ -9,9 +9,9 @@ export const stage8Techniques: Technique[] = [
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Ingests endpoint, identity, network, and cloud control-plane telemetry into a centralized SIEM to correlate multi-stage attacks and triage alerts consistently.",
+      "Collects endpoint, identity, network, and cloud control-plane logs into one SIEM. Correlation then detects multi-step attacks, and fixed playbooks keep alert triage consistent.",
     mentalModel:
-      "Individual logs lack context: a single failed login or S3 API call looks benign in isolation, whereas correlating identity, endpoint process lineage, and cloud API sequences across a shared schema exposes attacker intent. Cloud Detection and Response (CDR) extends this correlation across ephemeral compute, IAM sessions, and storage planes where host agents may not exist.",
+      "One log line alone has little context. A single failed login or S3 API call looks benign on its own. Correlating identity, endpoint process lineage, and cloud API calls, across one shared schema, exposes attacker intent. Cloud Detection and Response (CDR) extends this correlation to compute, IAM, and storage, where host agents cannot run.",
     standards: [
       "NIST SP 800-92",
       "NIST SP 800-61r3",
@@ -23,37 +23,37 @@ export const stage8Techniques: Technique[] = [
       {
         title: "Schema Normalization (ECS / OCSF)",
         explanation:
-          "Normalizes heterogeneous logs from Windows EVTX, Sysmon, Linux auditd, EDRs, and AWS CloudTrail into unified fields such as `source.ip`, `user.name`, and `process.executable`. Splunk uses CIM data models, Sentinel uses ASIM parsers, and Elastic uses ECS.",
+          "Maps logs from Windows EVTX, Sysmon, Linux auditd, EDRs, and AWS CloudTrail into one schema, such as `source.ip`, `user.name`, and `process.executable`. EVTX is the Windows event log file format. Splunk uses CIM data models. Sentinel uses ASIM parsers. Elastic uses ECS.",
         keyMechanism:
-          "Canonical schemas like Open Cybersecurity Schema Framework (OCSF), Elastic Common Schema (ECS), Splunk CIM, and Sentinel ASIM (`_Im_ProcessCreate`, `_Im_Authentication`) let one detection rule query multi-vendor telemetry without rewriting field names. Parse at ingest for hot fields and keep the raw event for re-parsing when a parser bug is found.",
+          "Canonical schemas let one detection rule query multi-vendor logs without rewriting field names. A canonical schema is a standard field set, such as Open Cybersecurity Schema Framework (OCSF), Elastic Common Schema (ECS), Splunk CIM, or Sentinel ASIM (`_Im_ProcessCreate`, `_Im_Authentication`). Parse hot fields at ingest. Keep the raw event, so you can re-parse after a parser bug is found.",
       },
       {
         title: "Structured Alert Triage Playbooks",
         explanation:
-          "Guides L1/L2 SOC analysts through deterministic enrichment steps: validating entity blast radius, checking asset criticality, inspecting parent-child process trees, and separating true positives from benign automation.",
+          "Gives L1 and L2 SOC analysts fixed enrichment steps: check entity blast radius, check asset criticality, inspect the parent-child process tree, and separate true positives from benign automation.",
         keyMechanism:
-          "Time-boxed triage trees pair automated context enrichment (GeoIP, CMDB owner, recent MFA state, prevalence) with documented escalation thresholds to prevent alert fatigue.",
+          "Time-boxed triage trees pair automated context enrichment (GeoIP, CMDB owner, recent MFA state, prevalence) with documented escalation thresholds. This keeps alert fatigue low.",
       },
       {
         title: "Cloud Detection & Response (CDR) Correlation",
         explanation:
-          "Monitors cloud control-plane audit streams (AWS CloudTrail, Azure Activity Logs, GCP Cloud Audit Logs) alongside runtime eBPF/VPC Flow logs to spot credential abuse and persistence.",
+          "Watches cloud control-plane audit logs (AWS CloudTrail, Azure Activity Logs, GCP Cloud Audit Logs) plus runtime eBPF and VPC Flow logs to spot credential abuse and persistence.",
         keyMechanism:
-          "Session correlation keys on the temporary `userIdentity.accessKeyId` (ASIA prefix) of each STS session, links it back to the `AssumeRole` event whose `responseElements.credentials.accessKeyId` issued it, and uses `sourceIdentity` (set with `sts:SetSourceIdentity`) to follow role chaining to downstream privilege escalation, bucket policy changes, or data staging.",
+          "Session correlation keys on the temporary `userIdentity.accessKeyId` of each STS session (ASIA prefix). It links that key to the `AssumeRole` event whose `responseElements.credentials.accessKeyId` issued it. `sourceIdentity`, set with `sts:SetSourceIdentity`, then follows role chaining to privilege escalation, bucket policy changes, or data staging.",
       },
       {
         title: "Telemetry Fidelity & Anti-Tampering",
         explanation:
-          "Protects log pipelines against attacker blind-spotting such as clearing Windows Event Logs (Event 1102), stopping auditd, or invoking CloudTrail StopLogging.",
+          "Protects log pipelines against attacker blind-spotting. Examples: clear Windows Event Logs (Event 1102), stop auditd, or call CloudTrail StopLogging.",
         keyMechanism:
-          "Out-of-band forwarding into a cross-account, Object Lock protected log archive, CloudTrail log file integrity validation (`aws cloudtrail validate-logs`), Windows Event Forwarding to a hardened collector, and high-priority alerts on Event 1102, Sysmon Event 4/16, and `StopLogging` preserve forensic continuity. A per-source heartbeat alert catches the quiet case where an agent simply stops sending.",
+          "Forward logs out-of-band into a cross-account, Object Lock protected log archive. Validate CloudTrail log file integrity (`aws cloudtrail validate-logs`), forward Windows events to a hardened collector, and alert at high priority on Event 1102, Sysmon Event 4/16, and `StopLogging`. A per-source heartbeat alert catches the quiet case: an agent simply stops sending.",
       },
       {
         title: "Collection Architecture & Pipeline Filtering",
         explanation:
-          "Moves telemetry from sources to the SIEM through agents (Splunk UF, Elastic Agent, Azure Monitor Agent, Wazuh agent), Windows Event Forwarding (WEF/WEC), syslog relays for auditd, and native cloud connectors for CloudTrail, Entra ID, and Azure Activity Logs.",
+          "Moves logs from sources to the SIEM. Sources use agents (Splunk UF, Elastic Agent, Azure Monitor Agent, Wazuh agent), Windows Event Forwarding (WEF/WEC), syslog relays for auditd, and native cloud connectors for CloudTrail, Entra ID, and Azure Activity Logs.",
         keyMechanism:
-          "A pipeline tier (Cribl, Vector, Logstash, or Data Collection Rules in Azure) drops low-value fields, routes bulk data to cheap object storage, and buffers on disk during SIEM outages so a 2-hour indexer failure does not create a 2-hour evidence gap.",
+          "A pipeline tier (Cribl, Vector, Logstash, or Data Collection Rules in Azure) drops low-value fields, routes bulk data to cheap object storage, and buffers on disk while the SIEM is down. A 2-hour indexer failure then does not create a 2-hour evidence gap.",
       },
     ],
     practicalExample: {
@@ -70,7 +70,7 @@ export const stage8Techniques: Technique[] = [
 | table _time, actor, sourceIPAddress, eventName, errorCode
 | sort - _time`,
         annotation:
-          "Fires one alert per event. High-frequency read calls such as `GetCallerIdentity` and routine Terraform `CreateAccessKey` runs flood the queue. There is no session grouping, no automation allowlist, denied and successful calls look the same, and a `-5m` window on `_time` silently skips CloudTrail events that arrive late.",
+          "Fires one alert per event. High-frequency read calls such as `GetCallerIdentity` and routine Terraform `CreateAccessKey` runs flood the queue. There is no session grouping, no automation allowlist, denied and successful calls look the same, and a `-5m` window on `_time` skips CloudTrail events that arrive late.",
       },
       hardenedOrDefense: {
         language: "spl",
@@ -92,14 +92,14 @@ export const stage8Techniques: Technique[] = [
 | lookup approved_automation principal OUTPUT owner
 | where tamper=1 OR ((persist=1 OR recon=1) AND isnull(owner))`,
         annotation:
-          "Groups calls per STS session (`accessKeyId`) in 15-minute buckets, keeps denied calls as a recon signal instead of dropping them, and alerts on log tampering always and on persistence or recon chains only when the principal is not registered automation. Selecting on `_index_earliest` catches CloudTrail events that arrive 5 to 15 minutes late.",
+          "Groups calls per STS session (`accessKeyId`) in 15-minute buckets. It keeps denied calls as a recon signal instead of dropping them. It alerts on log tampering always, and on persistence or recon chains only when the principal is not registered automation. Selecting on `_index_earliest` catches CloudTrail events that arrive 5 to 15 minutes late.",
       },
       walkthrough: [
-        "Schedule the search every 15 minutes on `_index_earliest` (index time) with a wider `_time` lookback so late CloudTrail deliveries are still evaluated exactly once.",
-        "Derive `session_key` from the temporary `accessKeyId` and keep `principal` (role or user ARN) beside it, so one role used by 40 CI jobs does not collapse into a single noisy session.",
-        "Count denied calls instead of discarding them: a burst of `AccessDenied` after `GetCallerIdentity` is classic permission enumeration (tools like enumerate-iam or Pacu).",
-        "Alert on tampering unconditionally, and on persistence or recon chains only when the principal is missing from the `approved_automation` lookup owned by the platform team.",
-        "Enrich fired alerts with `userAgent`, source IP ASN, and the originating `AssumeRole` event to separate CI runners from residential or VPN exits, then route to the cloud triage playbook.",
+        "Schedule the search every 15 minutes on `_index_earliest` (index time). Use a wider `_time` lookback, so late CloudTrail deliveries still run exactly once.",
+        "Derive `session_key` from the temporary `accessKeyId` and keep `principal` (role or user ARN) beside it. One role used by 40 CI jobs then stays one tracked principal, not 40 orphaned sessions.",
+        "Count denied calls instead of dropping them. A burst of `AccessDenied` after `GetCallerIdentity` is permission enumeration (enumerate-iam, Pacu).",
+        "Alert on tampering always. Alert on persistence or recon chains only when the principal is missing from the `approved_automation` lookup owned by the platform team.",
+        "Enrich fired alerts with `userAgent`, source IP ASN, and the originating `AssumeRole` event. This separates CI runners from residential or VPN exits, then routes the alert to the cloud triage playbook.",
       ],
     },
     caveats: [

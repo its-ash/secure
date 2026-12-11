@@ -9,9 +9,9 @@ export const stage4Techniques: Technique[] = [
     type: "Both",
     difficulty: "Intermediate",
     summary:
-      "Collecting AD sessions, ACLs (GenericAll, WriteDACL), trusts, and group nesting via SharpHound to visualize shortest paths from standard users to Domain Admins, and re-auditing after severing edges.",
+      "Collect AD sessions, ACLs (GenericAll, WriteDACL), trusts, and group nesting with SharpHound. Map the shortest paths from standard users to Domain Admins, then re-audit after removing edges.",
     mentalModel:
-      "Active Directory permissions accumulate across nested groups, delegated OUs, and object ACLs until administrators can no longer reason about effective privileges through flat lists. Modeling the directory as a directed graph turns objects into nodes and permissions, sessions, and trusts into traversable edges. Defense shifts from fixing isolated accounts to severing high-centrality choke points that collapse thousands of transitive paths to Tier 0.",
+      "Permissions pile up across nested groups, delegated OUs, and object ACLs until flat lists stop showing effective privilege. Model the directory as a directed graph: objects are nodes, and permissions, sessions, and trusts are edges you can walk. Defense then fixes the graph itself: remove the few edges that carry most paths to Tier 0.",
     standards: [
       "MITRE ATT&CK: Discovery & Privilege Escalation",
       "MITRE D3FEND: Model & Harden",
@@ -19,38 +19,38 @@ export const stage4Techniques: Technique[] = [
     ],
     subtopics: [
       {
-        title: "Graph Collection Mechanics",
+        title: "Graph Collection",
         explanation:
-          "Enumerates LDAP/ADSI ACLs, group memberships, GPO links, and trusts alongside RPC/SMB session data to map effective reachability across the forest.",
+          "SharpHound uses LDAP/ADSI to collect ACLs, group memberships, GPO links, and trusts, plus RPC/SMB session data. This maps who can reach what across the forest.",
         keyMechanism:
-          "Combines static directory structure with live session edges to expose transitive paths invisible in flat AD consoles.",
+          "Static directory structure plus live session edges exposes transitive paths that flat AD consoles hide.",
       },
       {
-        title: "ACL and Delegation Edge Semantics",
+        title: "ACL and Delegation Edges",
         explanation:
-          "Tracks write edges such as GenericAll, WriteDACL, WriteOwner, AddMember, and ForceChangePassword that convert non-admin accounts into escalation hops.",
+          "Tracks write edges such as GenericAll, WriteDACL, WriteOwner, AddMember, and ForceChangePassword. Each edge turns a normal account into an escalation hop.",
         keyMechanism:
-          "Any principal with write control over an object's DACL or membership can grant itself downstream permissions without holding Domain Admin.",
+          "Any principal that can write an object's DACL or membership can grant itself downstream permissions without Domain Admin rights.",
       },
       {
-        title: "Choke-Point Cypher Prioritization",
+        title: "Choke-Point Queries in Cypher",
         explanation:
-          "Uses OpenCypher queries in BloodHound Community Edition to rank shared intermediate nodes and edges by how many paths to Tier 0 they unlock.",
+          "Uses BloodHound Community Edition OpenCypher queries to rank intermediate nodes and edges by the number of paths to Tier 0 they unlock.",
         keyMechanism:
-          "Removing one high-betweenness edge eliminates hundreds of downstream attack paths simultaneously.",
+          "Removing a single high-value edge removes hundreds of downstream attack paths at once.",
       },
       {
         title: "Continuous Graph Diffing",
         explanation:
-          "Compares scheduled directory snapshots against a hardened baseline to catch newly introduced Tier 0 logon sessions, GPO links, or ACL drift.",
+          "Compares scheduled directory snapshots against a hardened baseline. Diffing catches Tier 0 logon sessions, GPO links, or ACL drift that reappeared.",
         keyMechanism:
-          "Automated diffing prevents new administrative shortcuts from silently reopening severed paths.",
+          "Automated diffing stops new admin shortcuts from silently reopening removed paths.",
       },
     ],
     practicalExample: {
       title: "Locating and Severing a Transitive WriteDACL Choke Point",
       scenario:
-        "A helpdesk group holds WriteDACL on an operations group nested inside Domain Admins through a legacy migration, hidden from standard directory views.",
+        "A helpdesk group holds WriteDACL on an operations group nested in Domain Admins. The nesting comes from a legacy migration and hides from standard directory views.",
       vulnerableOrAttack: {
         language: "sql",
         filename: "bloodhound-chokepoints.cypher",
@@ -63,7 +63,7 @@ WHERE t.name STARTS WITH 'DOMAIN ADMINS@'
 RETURN p
 LIMIT 25;`,
         annotation:
-          "Traverses multi-hop membership and ACL write edges from non-Tier-0 users to Domain Admins to reveal hidden escalation choke points.",
+          "Walks multi-hop membership and ACL write edges from non-Tier-0 users to Domain Admins to expose hidden escalation choke points.",
       },
       hardenedOrDefense: {
         language: "powershell",
@@ -87,65 +87,65 @@ foreach ($rule in $rulesToRemove) {
 Set-Acl -Path $aclPath -AclObject $acl
 Get-Acl -Path $aclPath | Select-Object -ExpandProperty Access | Where-Object { $_.IdentityReference -match "Helpdesk" }`,
         annotation:
-          "Removes explicit (non-inherited) WriteDACL/GenericAll ACEs for the Tier 2 helpdesk group on the Tier 0 target group while safely handling unresolvable SIDs.",
+          "Removes explicit (non-inherited) WriteDACL/GenericAll ACEs for the Tier 2 helpdesk group on the Tier 0 target. It handles unresolvable SIDs safely.",
       },
       walkthrough: [
-        "Run the OpenCypher query against BloodHound CE to surface shortest paths from non-Tier-0 principals to Domain Admins.",
-        "Identify the shared bottleneck edge (`Helpdesk-Tier2` holding `WriteDACL` on `IT-Operations-Tier0`) and check whether the ACE is explicit or inherited from a parent OU.",
-        "Remove the non-inherited excessive ACE with `Set-Acl` (or fix parent OU delegation if inherited) without disrupting legitimate Tier 0 administration.",
-        "Re-collect directory ACLs and run a baseline graph diff to verify the escalation path returns zero hops.",
+        "Run the OpenCypher query in BloodHound CE and read the shortest paths from non-Tier-0 principals to Domain Admins.",
+        "Find the shared bottleneck edge (`Helpdesk-Tier2` holding `WriteDACL` on `IT-Operations-Tier0`). Check whether the ACE is explicit or inherited from a parent OU.",
+        "Remove the non-inherited excess ACE with `Set-Acl`. If inherited, fix the parent OU delegation instead. Keep legitimate Tier 0 administration running.",
+        "Re-collect directory ACLs and run a baseline graph diff to confirm the escalation path returns zero hops.",
       ],
     },
     caveats: [
       {
         title: "Point-in-Time Session Blind Spots",
         detail:
-          "Session collection captures only active logons during the sweep; off-hours scans miss daytime Tier 0 logins on lower-tier hosts.",
+          "Session collection grabs only logons active during the sweep. Off-hours scans miss Tier 0 logins that happen on lower-tier hosts during the day.",
       },
       {
         title: "Restricted Session Enumeration on Modern Windows",
         detail:
-          "Hardened Windows 11 and Server 2022+ hosts block unprivileged NetSessionEnum queries, causing sparse session graphs unless correlated with EDR telemetry.",
+          "Hardened Windows 11 and Server 2022+ hosts block unprivileged NetSessionEnum queries. The session graph gets sparse unless you correlate it with EDR telemetry.",
       },
       {
         title: "Hybrid Cloud Identity Blind Spots",
         detail:
-          "On-premises AD collectors stop at directory sync boundaries unless Entra ID / AzureHound data is ingested into the same graph.",
+          "On-prem AD collectors stop at the sync boundary. Ingest Entra ID / AzureHound data into the same graph to see the cloud half.",
       },
     ],
     edgeCases: [
       {
         title: "Hidden RBCD and Shadow Credentials Edges",
         scenario:
-          "A principal holding write rights on msDS-AllowedToActOnBehalfOfOtherIdentity or msDS-KeyCredentialLink creates a direct impersonation edge without touching group memberships.",
+          "A principal with write rights on msDS-AllowedToActOnBehalfOfOtherIdentity or msDS-KeyCredentialLink creates a direct impersonation edge. Group memberships stay untouched, so group-only analysis misses the path.",
         mitigation:
           "Explicitly query AddAllowedToAct and AddKeyCredentialLink edges in BloodHound CE and lock those attributes to Tier 0 principals.",
       },
       {
         title: "GPO Link and Delegation Inheritance",
         scenario:
-          "Granting regional admins edit rights on a GPO linked to a privileged OU creates an indirect code-execution path to every host in that OU.",
+          "Regional admins can edit a GPO linked to a privileged OU. That write edge is an indirect code-execution path to every host in the OU.",
         mitigation:
-          "Include GPLink and GPO write edges in Tier 0 reachability audits and restrict all Tier 0/1 GPO ACLs to Tier 0 admins.",
+          "Add GPLink and GPO write edges to Tier 0 reachability audits. Limit Tier 0/1 GPO ACLs to Tier 0 admins.",
       },
       {
         title: "AdminSDHolder SDProp Resets",
         scenario:
-          "Manual ACL edits on protected accounts revert every 60 minutes via AdminSDHolder, either restoring bad delegations or masking transient misconfigurations.",
+          "AdminSDHolder is the template ACL for protected accounts. Manual ACL edits on protected accounts revert every 60 minutes through it, so fixes can vanish and bad grants can return.",
         mitigation:
-          "Audit AdminSDHolder ACLs directly and verify adminCount consistency across all privileged groups.",
+          "Audit AdminSDHolder ACLs directly and verify adminCount consistency on all privileged groups.",
       },
     ],
     detection: [
       {
         source: "Directory Services & LDAP Audit Telemetry",
         signal:
-          "Anomalous bulk LDAP searches querying `nTSecurityDescriptor`, group nesting, and trust attributes across the domain from a non-admin workstation within a short window.",
+          "Anomalous bulk LDAP searches for `nTSecurityDescriptor`, group nesting, and trust attributes from a non-admin workstation in a short window.",
       },
       {
         source: "Server RPC / SMB Session Telemetry",
         signal:
-          "Rapid sequential remote session or local-group enumeration bursts targeting many domain-joined hosts from a single non-management endpoint.",
+          "Fast, sequential remote session or local-group enumeration bursts hitting many domain-joined hosts from one non-management endpoint.",
       },
       {
         source: "Scheduled AD Graph Posture Pipeline",
@@ -164,9 +164,9 @@ Get-Acl -Path $aclPath | Select-Object -ExpandProperty Access | Where-Object { $
       ],
       verificationSteps: [
         "Run shortest-path Cypher queries filtering for `WriteDACL`, `GenericAll`, and `AddKeyCredentialLink` edges in the local lab graph.",
-        "Inspect the target group's `Get-Acl` output to confirm whether the risky ACE is explicit or inherited before remediation.",
-        "Sever the identified ACL edge via PowerShell `Set-Acl` in the isolated lab domain.",
-        "Re-ingest AD ACL data and confirm the previously discovered Tier 0 path returns zero results after an SDProp cycle.",
+        "Read the target group's `Get-Acl` output before remediation. Confirm whether the risky ACE is explicit or inherited.",
+        "Remove the identified ACL edge via PowerShell `Set-Acl` in the isolated lab domain.",
+        "Re-ingest AD ACL data and confirm the Tier 0 path returns zero results after an SDProp cycle.",
       ],
     },
     relatedIds: [57, 59, 60, 61],
@@ -346,9 +346,9 @@ Set-ADUser -Identity "svc-legacy-api" -Replace @{ "msDS-SupportedEncryptionTypes
     type: "Offensive",
     difficulty: "Advanced",
     summary:
-      "Capturing NetNTLMv2 hashes via LLMNR/NBT-NS poisoning and .scf files, coercing domain controllers via PetitPotam/Print Spooler, dumping LSASS, performing Pass-the-Hash, or replicating hashes via DCSync.",
+      "Poison legacy name lookup (LLMNR/NBT-NS) or coerce machine authentication with PetitPotam and the Print Spooler, dump LSASS, then replay hashes via Pass-the-Hash or DCSync.",
     mentalModel:
-      "Legacy Windows name resolution and NTLM lack mutual server authentication and channel binding by default. When an endpoint falls back to broadcast name resolution or a coerced RPC service initiates outbound authentication, an intermediary can capture or relay that challenge-response across protocols into any service that fails to verify message signatures or TLS channel bindings.",
+      "NTLM (New Technology LAN Manager) never proves which server holds the password. A poisoned name lookup or a coerced service sends its challenge-response to an attacker, and services that skip message integrity checks accept it.",
     standards: [
       "MITRE ATT&CK: Credential Access & Lateral Movement",
       "MITRE D3FEND: Harden & Isolate",
@@ -523,9 +523,9 @@ Set-Service -Name "Spooler" -StartupType Disabled`,
     type: "Both",
     difficulty: "Advanced",
     summary:
-      "Enumerating vulnerable Active Directory Certificate Services templates (with Certipy or PSPKIAudit) that allow enrollee-supplied SANs for instant impersonation, then restricting enrollment, requiring manager approval, and enabling CA auditing.",
+      "Use Certipy or PSPKIAudit to find Active Directory Certificate Services (AD CS) templates that allow requester-supplied Subject Alternative Name (SAN) values, then fix flags, require approval, and enable auditing.",
     mentalModel:
-      "AD CS extends Kerberos trust to X.509 certificates: any template granting Client Authentication EKU to low-privilege users while letting the requester supply an arbitrary Subject Alternative Name effectively turns the Enterprise CA into an unrestricted impersonation oracle. Hardening requires securing both the template flags in AD and the CA/IIS enrollment endpoints.",
+      "Kerberos accepts these certificates as login proof, so one weak template turns the CA into an impersonation oracle. Fix both the template flags and the CA and IIS enrollment endpoints.",
     standards: [
       "MITRE ATT&CK: Privilege Escalation & Defense Evasion",
       "MITRE D3FEND: Harden",
@@ -698,9 +698,9 @@ if ($tmpl) {
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Strictly isolating Tier 0 identity infrastructure (DCs, AD CS, Entra Connect) so privileged accounts never log onto lower-tier workstations, enforced via dedicated Privileged Access Workstations and Authentication Policies/Silos.",
+      "Isolate domain controllers, AD CS (Active Directory Certificate Services), and Entra Connect on Tier 0. Give admins Privileged Access Workstations (PAWs) and use Authentication Policies and Silos.",
     mentalModel:
-      "Credentials cached on a machine inherit the security level of the least trustworthy software running on that machine. If a Domain Admin authenticates to a Tier 2 laptop or Tier 1 server, a lower-tier compromise immediately escalates to Tier 0. Enterprise tiering enforces a strict one-way control boundary where high-tier identities authenticate exclusively from dedicated PAWs to same-tier targets.",
+      "A password left on a machine is only as trusted as the worst software on that machine. One logon to a lower-tier host turns one workstation compromise into full domain control.",
     standards: [
       "MITRE D3FEND: Isolate & Harden",
       "Microsoft Enterprise Access Model",
@@ -873,9 +873,9 @@ Set-ADComputer -Identity "PAW-T0-01$" -AuthenticationPolicySilo "Tier0-Silo"`,
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Eliminating lateral movement and offline cracking via Windows LAPS (unique local admin passwords), gMSAs (240-char auto-rotated service passwords), Protected Users group, Credential Guard, LSA Protection (RunAsPPL), AES-only Kerberos, SMB/LDAP signing + channel binding, and disabling LLMNR/SMBv1/NTLMv1.",
+      "Rotate local admin passwords with Windows LAPS, run services as group Managed Service Accounts (gMSA), shield secrets with Credential Guard and LSA Protection (RunAsPPL), require SMB/LDAP signing, and disable LLMNR, SMBv1, and NTLMv1.",
     mentalModel:
-      "Most enterprise lateral movement relies on identical local secrets, unprotected user-mode credential caches, and downgradeable legacy protocols. Hardening replaces shared secrets with unique auto-rotated credentials (LAPS, gMSA), isolates secrets in hardware-backed virtualization (Credential Guard, RunAsPPL), and strips legacy protocols (NTLMv1, RC4, SMBv1) from the network.",
+      "Most intrusions share passwords, read process memory, or abuse old protocols. Unique rotated passwords, isolated credential storage, and AES-only Kerberos close all three paths.",
     standards: [
       "CIS Microsoft Windows Benchmark",
       "MITRE D3FEND: Harden",
@@ -1052,9 +1052,9 @@ Add-ADGroupMember -Identity "Protected Users" -Members "adm-tier0-alice"`,
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Cryptographically binding authentication to the exact relying-party domain via public-key challenges, neutralizing Adversary-in-the-Middle (AiTM) phishing proxies that defeat SMS OTP and TOTP.",
+      "Bind each login to the exact domain with a WebAuthn/FIDO2 public-key challenge. This defeats Adversary-in-the-Middle (AiTM) phishing proxies, which steal SMS one-time codes and TOTP tokens.",
     mentalModel:
-      "SMS codes, push approvals, and TOTP secrets are bearer proofs that an Adversary-in-the-Middle reverse proxy can relay transparently to the real site while stealing the resulting session cookie. WebAuthn/FIDO2 binds the signature inside the browser-authenticator boundary to the exact TLS origin and Relying Party ID, making assertions signed on a lookalike phishing domain cryptographically invalid at the legitimate IdP.",
+      "SMS codes, push approvals, and TOTP tokens pass through any proxy a phisher controls. WebAuthn (Web Authentication) signs each challenge inside the authenticator and locks it to the exact site origin, so a fake domain cannot produce a valid proof.",
     standards: [
       "NIST SP 800-63-4 (AAL2 / AAL3)",
       "W3C WebAuthn & FIDO2 CTAP2",
@@ -1242,9 +1242,9 @@ export async function verifyPasskeyLogin(userId: string, response: Authenticatio
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Replacing periodic password expiration and rigid composition rules with breached-password blocklists, long passphrases, rate limiting, and evidence-based identity proofing while prohibiting Knowledge-Based Verification (KBV) for identity verification.",
+      "Drop password expiration and complex character rules. Use long passphrases, breached-password blocklists, and rate limits instead. Prove identity with real evidence, and ban Knowledge-Based Verification (KBV) questions.",
     mentalModel:
-      "Arbitrary complexity rules and 90-day forced rotations push users toward predictable patterns (Winter2026!) while providing minimal security gain. NIST SP 800-63-4 aligns verification with real threat economics: encourage long passphrases, block compromised passwords via breach corpora, enforce memory-hard hashing plus rate limits, and replace guessable KBV trivia with authoritative evidence.",
+      "Complexity rules and forced 90-day rotation push users into predictable passwords such as Winter2026!. Attackers guess those fast, so the rules add little security. NIST SP 800-63-4 follows real attacker economics. It pushes long passphrases, blocks passwords found in public breach lists, and slows online guessing with rate limits and memory-hard hashing. It also bans KBV because attackers can buy or look up those answers, so it requires trusted evidence instead.",
     standards: [
       "NIST SP 800-63-4 (July 2025)",
       "OWASP ASVS 5.0 (Authentication)",
@@ -1426,9 +1426,9 @@ export async function validateAndHashPassword(rawPassword: string, email: string
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Securing delegated authorization and SSO via PKCE, back-channel flows, single-audience validation, strict subject checks (avoiding audience-only trust policies), and preventing token interception.",
+      "Secure delegated authorization and Single Sign-On (SSO) with Proof Key for Code Exchange (PKCE) and back-channel flows. Validate the audience, check the subject strictly, and stop token interception instead of trusting the audience alone.",
     mentalModel:
-      "Federation relies on redirects and signed assertions crossing untrusted browser channels. Any wildcard redirect URI, missing PKCE verifier, or loose token validation policy lets an attacker intercept authorization codes or substitute a valid token from another tenant or issuer into an application that fails to verify issuer, audience, and subject together.",
+      "Federation sends redirects and signed tokens through the browser, where an attacker can watch. One wildcard redirect URI or one missing PKCE verifier can hand the authorization code to that attacker. An app that checks only the audience will also accept a valid token from another tenant or issuer. So check issuer, audience, and subject together, and keep redirect URIs exact.",
     standards: [
       "OAuth 2.1 Draft & RFC 9700 (Security BCP)",
       "OWASP ASVS 5.0 (Authentication & Federation)",
@@ -1607,9 +1607,9 @@ export async function verifyFederatedTokenStrict(token: string, expectedNonce: s
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Cryptographically binding OAuth access tokens to a client's private key or certificate so stolen bearer tokens cannot be replayed, and down-scoping delegated tokens across multi-hop calls with CAEP real-time revocation.",
+      "Bind each OAuth token to the client's private key or certificate with DPoP or mTLS, so a stolen bearer token cannot be replayed. Narrow the scope of delegated tokens at every service hop, and revoke them in near real time with the Continuous Access Evaluation Protocol (CAEP).",
     mentalModel:
-      "Standard OAuth Bearer tokens grant access to anyone who holds the token string, making log leaks, browser storage theft, or proxy interception fatal. Sender-constraining (DPoP or mTLS) binds the token to a client's private key via a cnf thumbprint claim, while RFC 8693 Token Exchange down-scopes privileges across microservice hops and CAEP provides near-real-time revocation.",
+      "A bearer token works like cash: whoever holds the string can spend it. Attackers steal token strings from logs, browser storage, or proxies. Sender-constraining fixes this. DPoP or mTLS binds each token to a private key with a cnf thumbprint claim, so a copied token fails on another client. Token Exchange (RFC 8693) narrows the scope at every service hop. CAEP revokes tokens in near real time.",
     standards: [
       "RFC 9449: OAuth 2.0 Demonstrating Proof of Possession (DPoP)",
       "RFC 8705: OAuth 2.0 Mutual-TLS Client Authentication",
@@ -1806,9 +1806,9 @@ export async function authorizeTransferDPoP(
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Replacing static API keys and long-lived secrets with short-lived, auto-rotated X.509-SVIDs or JWT-SVIDs issued via platform attestation (kernel, kubelet, cloud metadata).",
+      "Replace static API keys and long-lived secrets with short-lived SPIFFE Verifiable Identity Documents (SVIDs) in X.509 or JSON Web Token (JWT) form. The platform attests what the workload is, and SPIRE rotates each SVID automatically.",
     mentalModel:
-      "Static API keys and long-lived service credentials leak through environment variables, Git commits, and pod snapshots, and rarely rotate cleanly. SPIFFE/SPIRE shifts non-human authentication from static secret possession to runtime platform attestation: kernel, kubelet, and cloud metadata prove what a workload actually is before issuing an ephemeral cryptographic SVID rotated automatically in memory.",
+      "Static service keys leak through environment variables, Git commits, and pod snapshots, and rotation is slow. SPIFFE/SPIRE flips the model for non-human identities. The platform proves what the workload really is at runtime, using the kernel, kubelet, or cloud metadata. Only then does SPIRE issue a short-lived SVID that rotates automatically in memory. Nothing touches disk, so a leaked certificate is worthless within minutes.",
     standards: [
       "CNCF SPIFFE / SPIRE Specifications",
       "NIST SP 800-207: Zero Trust Architecture",
@@ -2009,9 +2009,9 @@ spec:
     type: "Defensive",
     difficulty: "Expert",
     summary:
-      "Evaluating every resource request dynamically at Policy Enforcement Points using user assurance, endpoint posture (EDR/patches), and behavioral anomalies rather than network location.",
+      "Judge every resource request on its own merits instead of trusting network location. Score user authentication strength, endpoint posture such as Endpoint Detection and Response (EDR) health and patch age, and behavior. Deny anything not explicitly allowed.",
     mentalModel:
-      "Perimeter security assumes internal networks and long-lived VPN sessions remain trustworthy after login. NIST SP 800-207 replaces implicit network trust with per-request evaluation: an inline Policy Enforcement Point (PEP) intercepts every call and consults a Policy Decision Point (PDP) that scores user assurance, fresh endpoint posture, and behavioral signals before granting ephemeral access.",
+      "Perimeter security trusts anyone inside the network and keeps trusting a long VPN session after login. NIST SP 800-207 checks every request instead. An inline Policy Enforcement Point (PEP) intercepts each call and asks a Policy Decision Point (PDP). The PDP scores user assurance, fresh device posture, and behavior before it grants short-lived access.",
     standards: [
       "NIST SP 800-207: Zero Trust Architecture",
       "NIST SP 800-63-4 & OpenID CAEP/SSF",

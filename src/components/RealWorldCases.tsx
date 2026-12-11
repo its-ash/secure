@@ -4,7 +4,7 @@ import { REAL_WORLD_CASES } from "@/data/learning";
 import { getStageById, getTechniqueById } from "@/data/curriculum";
 import { ProseText } from "@/components/ProseText";
 
-const CASE_DOTS = ["#f87171", "#f1e05a", "#4ade80", "#38bdf8", "#fb923c", "#c084fc"];
+const CASE_DOTS = ["#ff6b6b", "#fde047", "#00ff9d", "#22d3ee", "#fb923c", "#e879f9"];
 
 /**
  * Landing-page incident library: the failure modes behind each stage, told as
@@ -18,7 +18,7 @@ export function RealWorldCases({ limit }: { limit?: number }) {
     <section aria-labelledby="cases-heading" className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-[68ch] space-y-2">
-          <h2 id="cases-heading" className="display-heading text-3xl text-foreground sm:text-4xl">
+          <h2 id="cases-heading" className="display-heading text-3xl text-cream sm:text-4xl">
             Real cases, real root causes
           </h2>
           <p className="text-sm leading-relaxed font-medium text-pretty text-muted-foreground sm:text-base">
@@ -45,7 +45,7 @@ export function RealWorldCases({ limit }: { limit?: number }) {
           return (
             <li key={incident.id} className="card flex flex-col gap-3 overflow-hidden bg-surface">
               <div className="flex items-center justify-between gap-2 border-b border-border-subtle bg-surface-tint px-4 py-2.5">
-                <span className="inline-flex items-center gap-2 font-mono text-xs font-bold text-foreground tabular-nums">
+                <span className="inline-flex items-center gap-2 font-mono text-xs font-bold text-cream tabular-nums">
                   <span
                     className="size-2 rounded-full"
                     style={{ backgroundColor: dotColor }}
@@ -71,15 +71,15 @@ export function RealWorldCases({ limit }: { limit?: number }) {
                   <ProseText text={incident.whatHappened} />
                 </p>
                 <div className="mt-auto space-y-2 border-t border-border-subtle pt-3">
-                  <p className="text-sm leading-relaxed text-foreground">
-                    <span className="font-mono text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-                      Root cause
+                  <p className="text-sm leading-relaxed text-cream">
+                    <span className="font-mono text-[11px] font-bold tracking-wider text-cyan uppercase">
+                      root cause
                     </span>{" "}
                     <ProseText text={incident.rootCause} />
                   </p>
-                  <p className="text-sm leading-relaxed text-foreground">
-                    <span className="font-mono text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-                      What to build instead
+                  <p className="text-sm leading-relaxed text-cream">
+                    <span className="font-mono text-[11px] font-bold tracking-wider text-defensive uppercase">
+                      what to build instead
                     </span>{" "}
                     <ProseText text={incident.lesson} />
                   </p>

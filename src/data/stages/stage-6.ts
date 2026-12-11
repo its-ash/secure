@@ -9,9 +9,9 @@ export const stage6Techniques: Technique[] = [
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Mapping system components, data stores, and trust boundaries before writing code to enumerate Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, and Elevation of Privilege threats.",
+      "Map components, data stores, and trust boundaries before you code. Then use STRIDE (Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege) to name threats at each boundary.",
     mentalModel:
-      "Automated scanners only inspect code that already exists and cannot tell whether a feature violates business intent. Threat modeling shifts security left to the architecture layer by tracing where untrusted inputs cross trust boundaries into privileged processes or data stores. Treat every trust boundary crossing on a Data Flow Diagram (DFD) as an explicit contract that must enforce authentication, authorization, input validation, and audit logging.",
+      "Scanners inspect existing code. They cannot judge business intent. Threat modeling moves this work to the design stage. Trace each place where untrusted input crosses a trust boundary into a privileged process or data store. Treat each crossing on a Data Flow Diagram (DFD) as a contract with authentication, authorization, input validation, and audit logging.",
     standards: [
       "OWASP ASVS 5.0 V15.1 (Secure Coding and Architecture Documentation)",
       "OWASP Threat Modeling Manifesto",
@@ -208,9 +208,9 @@ threats:
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Analyzing source code, abstract syntax trees, and data-flow graphs at commit time using Semgrep, CodeQL, or SonarQube alongside targeted human code review.",
+      "Analyze source code, abstract syntax trees, and data-flow graphs at commit time with Semgrep, CodeQL, or SonarQube. Pair the scans with focused human code review.",
     mentalModel:
-      "SAST answers a reachability question at rest: can untrusted data from a source (HTTP parameter, header, file upload) flow to a dangerous sink (SQL exec, shell spawn, HTML render, path open) without passing through an approved sanitizer? Pattern-only regex grep fails on variable aliasing and multi-function hops, whereas taint-tracking AST/IR engines model propagation while human reviewers catch authorization and logic omissions that scanners cannot express.",
+      "Static Application Security Testing (SAST) answers one reachability question. Can untrusted data from a source (HTTP parameter, header, file upload) reach a dangerous sink (SQL exec, shell spawn, HTML render, path open) without an approved sanitizer? Pattern-only regex grep fails on variable aliasing and multi-function hops. Taint-tracking analysis of the abstract syntax tree or intermediate representation models how data propagates. Human reviewers still catch authorization and logic errors that scanners cannot express.",
     standards: [
       "OWASP ASVS 5.0 V15 (Secure Coding and Architecture)",
       "NIST SSDF (SP 800-218) PW.7 / PW.8",
@@ -415,9 +415,9 @@ export async function exportAuditLogs(req: Request, res: Response) {
     type: "Offensive",
     difficulty: "Intermediate",
     summary:
-      "Probing live running applications from the outside with OWASP ZAP, Nuclei, and Burp Collaborator/Interactsh to uncover runtime auth flaws, header misconfigurations, and blind out-of-band SSRF/XXE.",
+      "Probe live running applications from the outside with OWASP ZAP, Nuclei, and Burp Collaborator/Interactsh. Use them to find runtime auth flaws, header misconfigurations, and blind out-of-band SSRF/XXE.",
     mentalModel:
-      "SAST inspects blueprints; DAST attacks the built house in its live runtime environment. Because DAST operates over HTTP/WebSocket without needing source code, it catches configuration errors, reverse-proxy parsing bugs, missing security headers, and live server behavior. Pairing DAST with Out-of-Band Application Security Testing (OAST) solves blind vulnerabilities where the server never reflects an error or response body, forcing the vulnerable backend to trigger a verifiable DNS or HTTP callback to an attacker-controlled listener.",
+      "SAST reads blueprints. Dynamic Application Security Testing (DAST) attacks the built house in its live runtime. DAST works over HTTP/WebSocket and needs no source code, so it catches configuration errors, reverse-proxy parsing bugs, missing security headers, and live server behavior. Pair DAST with Out-of-Band Application Security Testing (OAST) to find blind flaws. For those, the server never shows an error or response body. Instead, the weak backend must call back over DNS or HTTP to a listener you control, which proves the attack worked.",
     standards: [
       "OWASP Top 10:2025 A01 (Broken Access Control, incl. SSRF) & A02 (Security Misconfiguration)",
       "OWASP ASVS 5.0 V4 (API and Web Service) & V13 (Configuration)",
@@ -600,9 +600,9 @@ http:
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Instrumenting running applications with internal bytecode/runtime sensors during QA tests (IAST) and applying LLM/semantic workflow engines (SemAST) to uncover reachable data-flow flaws and multi-tenant BOLA/IDOR bugs.",
+      "Instrument running applications with internal bytecode/runtime sensors during QA tests. This is Interactive Application Security Testing (IAST). Add LLM/semantic workflow engines (SemAST) to find reachable data-flow flaws and multi-tenant BOLA/IDOR bugs.",
     mentalModel:
-      "SAST sees code without runtime context; DAST sees HTTP without internal execution paths. IAST bridges both by placing lightweight instrumentation inside the application runtime (JVM, CLR, Node, Python) during integration tests, observing exact tainted inputs reaching real sinks with near-zero false positives. SemAST extends testing beyond syntax into application semantics, chaining multi-step API calls as distinct user personas to discover broken object-level authorization (BOLA) and business-logic flaws.",
+      "SAST sees code without runtime context. DAST sees HTTP without internal execution paths. IAST bridges both. It places lightweight sensors inside the application runtime (JVM, CLR, Node, Python) during integration tests. It then watches tainted inputs reach real sinks, with near-zero false positives. Semantic AppSec Testing (SemAST) goes beyond syntax into application meaning. It chains multi-step API calls as distinct user personas to find broken object-level authorization (BOLA) and business-logic flaws.",
     standards: [
       "OWASP API Security Top 10:2023 API1 (BOLA) & API5 (BFLA)",
       "OWASP ASVS 5.0 V8 (Authorization) & V4 (API and Web Service)",
@@ -788,9 +788,9 @@ describe("SemAST Cross-Tenant BOLA Suite", () => {
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Inspecting and blocking live exploitation attempts at the HTTP edge (WAF) and inside the application runtime (RASP) as an emergency compensating control and zero-day safety net.",
+      "Inspect and block live exploitation attempts at the HTTP edge with a Web Application Firewall (WAF) and inside the runtime with Runtime Application Self-Protection (RASP). Treat both as an emergency control and a zero-day safety net.",
     mentalModel:
-      "A Web Application Firewall sits outside the app and guesses intent from raw HTTP bytes; RASP sits inside the application runtime and sees the parsed payload right as it hits a dangerous sink (SQL query, filesystem open, deserialization). Neither replaces fixing vulnerable code, because parser differentials let attackers smuggle payloads past an outer WAF while RASP adds defense-in-depth precisely at the sink where the app already finished parsing.",
+      "A WAF sits outside the app and guesses intent from raw HTTP bytes. RASP runs inside the runtime and sees the parsed payload as it hits a dangerous sink (SQL query, filesystem open, deserialization). Neither replaces fixing vulnerable code. Parser differences let attackers smuggle payloads past an outer WAF. RASP adds defense-in-depth at the sink, after parsing.",
     standards: [
       "OWASP ModSecurity Core Rule Set (CRS v4)",
       "OWASP ASVS 5.0 V4.2 (HTTP Message Structure Validation) & V13 (Configuration)",
@@ -960,9 +960,9 @@ SecRule REQUEST_URI "@streq /api/v1/legacy/import" \\
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Inventorying open-source dependencies across lockfiles and containers (via Trivy, Grype, Snyk, Dependency-Track), prioritizing actively exploited or reachable CVEs, and filtering unreachable transitive noise.",
+      "List open-source dependencies across lockfiles and containers with Trivy, Grype, Snyk, and Dependency-Track. This is Software Composition Analysis (SCA). Prioritize CVEs that are actively exploited or reachable. Drop unreachable transitive noise.",
     mentalModel:
-      "Modern applications inherit 80-95% of their code from transitive dependencies, creating thousands of raw CVE alerts every quarter. A naive SCA gate that blocks builds on every High/Critical CVE grinds engineering to a halt because most vulnerable functions inside third-party packages are never imported or called by your application. Reachability analysis constructs a call graph from your application entrypoints into dependency symbols so teams fix the 5-10% of flaws that are actually reachable and exploited first.",
+      "Modern apps inherit 80-95% of their code from transitive dependencies. Raw CVE alerts pile up. A naive SCA gate that blocks every High/Critical build stops engineering. Most vulnerable third-party functions are never called. Reachability analysis builds a call graph from your entrypoints into dependency symbols. Fix the reachable, exploited flaws first. Queue the rest.",
     standards: [
       "OWASP Top 10:2025 A03 (Software Supply Chain Failures)",
       "OWASP SCVS (Software Component Verification Standard)",
@@ -1138,9 +1138,9 @@ jq -e '
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Preventing supply-chain code execution via private namespace reservation, lockfile integrity, immutable 40-char commit-SHA pinning for CI actions, and safe pull-request workflow isolation.",
+      "Stop supply-chain code execution. Reserve your private package names, enforce lockfile integrity, pin CI actions to immutable 40-character commit SHAs, and isolate pull-request workflows.",
     mentalModel:
-      "Package managers and CI runners execute arbitrary code by default whenever they resolve an unpinned name or checkout untrusted code in a privileged context. An attacker does not need to breach your Git repo if they can register a higher-version public package matching your internal name (dependency confusion), trick a developer with a 1-character typo (typosquatting), mutate a `@v4` GitHub Action tag, or trigger a `pull_request_target` workflow carrying repository secrets.",
+      "Package managers and CI runners execute arbitrary code by default. This happens whenever they resolve an unpinned name or check out untrusted code in a privileged context. An attacker does not need to breach your Git repo. They can register a higher-version public package with your internal name (dependency confusion), trick a developer with a 1-character typo (typosquatting), mutate a `@v4` GitHub Action tag, or trigger a `pull_request_target` workflow that carries repository secrets.",
     standards: [
       "OWASP Top 10:2025 A03 (Software Supply Chain Failures)",
       "OWASP CI/CD Security Risks (CICD-SEC-3, CICD-SEC-4, CICD-SEC-8)",
@@ -1317,9 +1317,9 @@ jobs:
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Scanning Terraform, Kubernetes, and Dockerfile definitions (Checkov, Trivy, KICS) alongside Git history and pre-commit hooks (Gitleaks, TruffleHog) to block misconfigurations and credential leaks before merge.",
+      "Scan Terraform, Kubernetes, and Dockerfile definitions with Checkov, Trivy, and KICS. Run Gitleaks and TruffleHog to find misconfigurations and leaked secrets before merge.",
     mentalModel:
-      "In cloud-native stacks, a single misconfigured Terraform file or leaked IAM key can compromise an entire AWS/GCP account faster than any application-layer exploit. IaC and secrets scanners enforce preventative guardrails at the developer workstation and PR boundary, catching unencrypted buckets, wildcard IAM policies, and committed tokens before infrastructure ever provisions.",
+      "A leaked cloud key or a careless IaC change can expose a whole cloud account in minutes. Scanners at the pull request block unencrypted buckets, wildcard permission policies, and committed tokens before any resource is deployed.",
     standards: [
       "OWASP Top 10:2025 A02 (Security Misconfiguration)",
       "CIS Benchmarks (Terraform / Kubernetes / Docker)",
@@ -1491,9 +1491,9 @@ checkov -f tfplan.json --check CKV_AWS_19,CKV_AWS_145,CKV2_AWS_6,CKV_AWS_289`,
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Producing machine-readable Software Bills of Materials (CycloneDX, SPDX) at build time for rapid zero-day asset triage, paired with VEX statements declaring whether a CVE actually affects the product.",
+      "Produce a machine-readable SBOM (CycloneDX or SPDX) at build time for fast triage when a new vulnerability hits. Pair it with VEX statements that say which vulnerabilities affect your product.",
     mentalModel:
-      "When the next Log4Shell or XZ-level supply-chain crisis hits, organizations without SBOMs spend days manually grepping repos to learn whether they ship the affected library. An SBOM acts as the software ingredient label; VEX (Vulnerability Exploitability eXchange) acts as the medical chart explaining whether an ingredient present in the label is actually exploitable in your shipped artifact. Generating both during CI turns chaotic emergency audits into instant database queries.",
+      "When the next Log4Shell strikes, teams without an SBOM spend days searching repos for the library. The SBOM is a software ingredient label; VEX states if an ingredient affects your shipped artifact. Generating both in CI turns a rushed audit into a database query.",
     standards: [
       "CycloneDX 1.6 (ECMA-424) / SPDX 3.0.1 (ISO/IEC 5962 lineage)",
       "OpenVEX v0.2.0 / CSAF 2.0 VEX Profiles",
@@ -1673,9 +1673,9 @@ checkov -f tfplan.json --check CKV_AWS_19,CKV_AWS_145,CKV2_AWS_6,CKV_AWS_289`,
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Signing container images, binaries, and attestations by immutable digest using short-lived OIDC-issued Fulcio certificates and tamper-evident Rekor transparency logs, enforced by strict deploy-time verification.",
+      "Sign container images, binaries, and attestations by immutable digest with short-lived Fulcio certificates and tamper-evident Rekor logs. Verify this strictly before each deploy.",
     mentalModel:
-      "Traditional GPG/RSA artifact signing fails in CI/CD because long-lived private signing keys stored in CI secrets eventually leak, expire awkwardly, or lack binding to which workflow actually produced the build. Sigstore eliminates persistent signing keys: the CI runner exchanges its short-lived OIDC token (from GitHub/GitLab/GCP) at Fulcio for a 10-minute ephemeral X.509 certificate, signs the artifact's SHA-256 digest, and records the timestamped event in the public/private Rekor transparency log. Deploy-time verification proves both WHO signed it (exact OIDC subject + issuer) and WHEN (within the certificate's 10-minute validity window via Rekor inclusion proof).",
+      "Sigstore keyless signing removes long-lived keys that leak in CI. The build job gives its short-lived identity token (OIDC) to Fulcio and gets a certificate that lives for minutes. It signs the digest and records the event in the Rekor log. Deploy-time checks then prove which workflow signed the artifact, and when.",
     standards: [
       "Sigstore Architecture (Cosign, Fulcio, Rekor)",
       "NIST SP 800-204D (CI/CD Supply Chain Security)",
@@ -1846,9 +1846,9 @@ cosign verify-attestation --type cyclonedx \\
     type: "Defensive",
     difficulty: "Expert",
     summary:
-      "Executing builds on isolated, ephemeral, parameterless CI runners that emit cryptographically verifiable, non-falsifiable SLSA v1.0 provenance attestations proving an artifact originated from an audited source commit with zero long-lived runner secrets.",
+      "Run builds on isolated, ephemeral CI runners that take no parameters and hold no long-lived secrets. Emit signed SLSA v1.0 provenance that proves the artifact came from an audited source commit.",
     mentalModel:
-      "Keyless signing proves *who* pushed a binary, but does not prove *how* it was built; if a developer laptop or compromised build script swapped the binary before `cosign sign`, the signature would faithfully bless malware. SLSA (Supply-chain Levels for Software Artifacts) separates the untrusted build logic from a trusted, isolated control plane (Level 3) that records the exact source repository, commit SHA, build definition, and resulting artifact digest inside an unforgeable signed in-toto provenance attestation.",
+      "Keyless signing proves who pushed a binary, but not how it was built. If a laptop or build script swaps the binary before `cosign sign`, the signature blesses malware. SLSA separates untrusted build logic from an isolated trusted control plane that records the exact source, commit SHA, build definition, and artifact digest in a signed attestation.",
     standards: [
       "SLSA v1.0 Specification (Build Track Levels 1-3)",
       "In-Toto Attestation Framework v1.0",

@@ -26,8 +26,8 @@ export default function CasesPage() {
               {REAL_WORLD_CASES.length} incidents · {STAGES.length} stages
             </span>
           </div>
-          <h1 className="editorial-caps text-4xl text-foreground sm:text-5xl">
-            What happens when the control is missing
+          <h1 className="editorial-caps text-4xl text-cream sm:text-5xl">
+            what happens when the <span className="text-offensive">control is missing</span>
           </h1>
           <p className="max-w-[64ch] text-base leading-relaxed text-pretty text-muted-foreground">
             Every stage in this curriculum exists because real systems failed there. Each case

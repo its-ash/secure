@@ -19,9 +19,9 @@ interface ExampleTabsProps {
 type ViewMode = "attack" | "defense" | "split";
 
 const TABS: Array<{ value: ViewMode; label: string; dot?: string; desktopOnly?: boolean }> = [
-  { value: "attack", label: "Vulnerable", dot: "bg-offensive" },
-  { value: "defense", label: "Hardened", dot: "bg-defensive" },
-  { value: "split", label: "Side by side", desktopOnly: true },
+  { value: "attack", label: "vulnerable", dot: "bg-offensive" },
+  { value: "defense", label: "hardened", dot: "bg-defensive" },
+  { value: "split", label: "diff side-by-side", desktopOnly: true },
 ];
 
 export function ExampleTabs({ attack, defense }: ExampleTabsProps) {
@@ -49,13 +49,13 @@ export function ExampleTabs({ attack, defense }: ExampleTabsProps) {
 
       {mode === "split" ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <CodeBlock {...attack} variantLabel="Vulnerable" variantTone="attack" />
-          <CodeBlock {...defense} variantLabel="Hardened" variantTone="defense" />
+          <CodeBlock {...attack} variantLabel="vulnerable" variantTone="attack" />
+          <CodeBlock {...defense} variantLabel="hardened" variantTone="defense" />
         </div>
       ) : mode === "attack" ? (
-        <CodeBlock {...attack} variantLabel="Vulnerable" variantTone="attack" />
+        <CodeBlock {...attack} variantLabel="vulnerable" variantTone="attack" />
       ) : (
-        <CodeBlock {...defense} variantLabel="Hardened" variantTone="defense" />
+        <CodeBlock {...defense} variantLabel="hardened" variantTone="defense" />
       )}
     </div>
   );

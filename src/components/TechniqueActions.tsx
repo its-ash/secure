@@ -55,12 +55,14 @@ export function VerificationChecklist({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="font-display text-lg font-bold text-foreground">Verification checklist</h3>
+        <h3 className="display-heading text-lg text-cream">
+          <span className="text-accent">&gt;</span> verification checklist
+        </h3>
         <span className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">
           {checkedCount} / {steps.length} done
         </span>
       </div>
-      <ul className="divide-y divide-border-subtle overflow-hidden rounded-2xl border border-border-subtle bg-surface">
+      <ul className="divide-y divide-border-subtle overflow-hidden rounded-card border border-border-subtle bg-surface">
         {steps.map((step, idx) => {
           const checked = hydrated && isStepChecked(techniqueId, idx);
           return (
@@ -70,11 +72,11 @@ export function VerificationChecklist({
                   type="checkbox"
                   checked={checked}
                   onChange={() => toggleStep(techniqueId, idx)}
-                  className="mt-1.5 size-4 shrink-0 accent-foreground"
+                  className="mt-1.5 size-4 shrink-0 accent-accent"
                 />
                 <span
                   className={`reader-prose min-w-0 flex-1 transition-colors duration-150 ${
-                    checked ? "text-muted-foreground line-through" : "text-foreground"
+                    checked ? "text-muted-foreground line-through" : "text-cream"
                   }`}
                 >
                   <ProseText text={step} />

@@ -24,10 +24,10 @@ export default function MatrixPage() {
               <span className="size-2 rounded-full bg-live" aria-hidden="true" />
               matrix
             </span>
-            <span className="badge badge-neutral">Offensive · Defensive · Dual-use</span>
+            <span className="badge badge-neutral">offensive · defensive · dual-use</span>
           </div>
-          <h1 className="editorial-caps text-4xl text-foreground sm:text-5xl">
-            Standards and roles
+          <h1 className="editorial-caps text-4xl text-cream sm:text-5xl">
+            standards <span className="text-accent">&amp;</span> roles
           </h1>
           <p className="max-w-[60ch] text-base leading-relaxed text-pretty text-muted-foreground">
             Compare offensive testing, defensive controls, and dual-use auditing side by side,
@@ -52,30 +52,30 @@ export default function MatrixPage() {
             href="/stages/#stage-playbook-index"
             className="card card-link flex flex-col gap-2 p-5"
           >
-            <span className="badge tone-defensive font-mono uppercase">Implement · Prevent · Detect</span>
-            <span className="display-heading text-xl text-foreground">
-              The engineering work behind each stage
+            <span className="badge tone-defensive font-mono uppercase">implement · prevent · detect</span>
+            <span className="display-heading text-xl text-cream">
+              the engineering work behind each stage
             </span>
             <span className="text-sm leading-relaxed text-muted-foreground">
               Per-stage controls to build, the structural fix that removes the weakness class, the
               telemetry that proves it works, and one caveat plus one edge case per domain.
             </span>
-            <span className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase underline decoration-[1.5px] underline-offset-2">
-              Open the stage index
+            <span className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase underline decoration-[1.5px] underline-offset-2 text-accent">
+              open the stage index
               <ArrowUpRight className="size-3" aria-hidden="true" />
             </span>
           </Link>
           <Link href="/cases/" className="card card-link flex flex-col gap-2 p-5">
-            <span className="badge tone-accent font-mono uppercase">Case library</span>
-            <span className="display-heading text-xl text-foreground">
-              What happens when the control is missing
+            <span className="badge tone-accent font-mono uppercase">case library</span>
+            <span className="display-heading text-xl text-cream">
+              what happens when the control is missing
             </span>
             <span className="text-sm leading-relaxed text-muted-foreground">
               Documented incidents with the missing control named, the root cause, and the playbook
               that closes the gap, mapped to the stage that teaches it.
             </span>
-            <span className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase underline decoration-[1.5px] underline-offset-2">
-              Browse cases
+            <span className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase underline decoration-[1.5px] underline-offset-2 text-accent">
+              browse cases
               <ArrowUpRight className="size-3" aria-hidden="true" />
             </span>
           </Link>

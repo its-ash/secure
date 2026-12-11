@@ -9,9 +9,9 @@ export const stage5Techniques: Technique[] = [
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Confine Linux processes to explicit kernel-enforced filesystem, network, and syscall boundaries so post-exploitation RCE cannot pivot into kernel privilege escalation or lateral host access.",
+      "Kernel rules keep each Linux process to approved files, network access, and syscalls. Then post-exploitation remote code execution (RCE) cannot gain kernel privileges or reach other hosts.",
     mentalModel:
-      "Standard Linux Discretionary Access Control (DAC) ties permissions solely to UID/GID ownership: if a web worker or root-owned daemon is compromised, the attacker inherits every resource accessible to that UID. Mandatory Access Control (SELinux type enforcement and AppArmor path profiles) adds a non-bypassable policy check inside Linux Security Modules (LSM) hooks, while seccomp-bpf filters raw syscall numbers before the kernel executes them. Pairing LSM labeling with a minimal seccomp-bpf allowlist shrinks both the user-space blast radius and the reachable kernel attack surface.",
+      "Discretionary Access Control (DAC) in standard Linux grants permissions by user and group only. An attacker who compromises a web worker or root daemon takes all of that user's access. SELinux and AppArmor add Mandatory Access Control (MAC) checks in Linux Security Modules (LSM) hooks. A process cannot bypass these checks. seccomp-bpf allows only listed syscalls. This cuts the blast radius in user space and in the kernel.",
     standards: [
       "CIS Distribution Independent Linux Benchmark",
       "NIST SP 800-190 (Container Security)",
@@ -212,9 +212,9 @@ export const stage5Techniques: Technique[] = [
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Minimize exposed network services, enforce cryptographic SSH login, configure default-deny nftables firewalls, harden kernel sysctls, and capture tamper-resistant auditd telemetry for CIS compliance.",
+      "Run few network services. Use SSH login that requires cryptographic keys. Set nftables to deny all traffic by default. Set secure kernel sysctls. Turn on auditd logging that attackers cannot erase. This supports CIS compliance.",
     mentalModel:
-      "Default Linux distributions optimize for local debugging and broad compatibility: password SSH auth, listening RPC daemons, permissive sysctl defaults, and sparse kernel logging. Server hardening eliminates unnecessary listeners and credential surfaces before attackers connect, while kernel auditd instrumentation turns sensitive file reads, sudo escalations, and module loads into immutable telemetry that survives attacker shell cleanup.",
+      "Default Linux installs favor easy setup: password SSH login, many listening daemons, open sysctl defaults, and little kernel logging. Hardening removes listeners and credential paths before attackers connect. The Linux audit daemon (auditd) records file reads, sudo use, and module loads. Attackers cannot easily remove this record.",
     standards: [
       "CIS Linux Benchmarks (RHEL / Ubuntu / Debian)",
       "CIS Controls v8.1 Control 4 & Control 8",
@@ -455,9 +455,9 @@ augenrules --load`,
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Enforce cryptographic boot/disk integrity, desired-state drift control, and signed application/script allowlisting across Windows and macOS endpoints and servers to stop LOLBins and commodity malware.",
+      "Protect boot and disk with cryptographic integrity checks. Keep settings at an approved baseline and fix drift. Allow only signed apps and scripts on Windows and macOS endpoints and servers. This stops LOLBins and commodity malware.",
     mentalModel:
-      "Denylist antivirus relies on recognizing known bad payloads after attackers tweak signatures or abuse native signed system tools (PowerShell, mshta, osascript). Endpoint baseline hardening locks platform trust anchors (BitLocker/FileVault, Secure Boot, SIP, Gatekeeper) and shifts execution to positive allowlisting (WDAC/App Control for Business on Windows, notarized/MDM-approved apps on macOS) combined with drift-remediating configuration baselines like Windows Server 2025 OSConfig.",
+      "Denylist antivirus only knows malware that you recognize. Attackers change their payloads or abuse signed system tools such as PowerShell, mshta, and osascript. Baseline hardening locks the platform trust anchors: BitLocker or FileVault, Secure Boot, SIP, and Gatekeeper. Then only approved apps can run: Windows Defender Application Control (WDAC) on Windows and notarized or MDM-approved apps on macOS. Configuration baselines such as Windows Server 2025 OSConfig fix drift.",
     standards: [
       "CIS Controls v8.1 Control 2 & Control 4",
       "CIS Microsoft Windows & Apple macOS Benchmarks",
@@ -631,9 +631,9 @@ $ExecutionContext.SessionState.LanguageMode`,
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Continuously audit cloud infrastructure configurations (CSPM), right-size human and non-human identities (CIEM), classify exposed sensitive data (DSPM), and govern SaaS/OAuth integrations (SSPM).",
+      "CSPM audits cloud configuration without gaps. CIEM removes excess permissions from human and non-human identities. DSPM finds and classifies sensitive data that the cloud stores. SSPM governs SaaS and OAuth integrations.",
     mentalModel:
-      "In modern cloud estates, infrastructure, permissions, data copies, and SaaS connectors are provisioned dynamically via APIs by dozens of teams. CSPM catches control-plane drift (open buckets, unencrypted volumes), CIEM trims unused entitlements for both humans and Non-Human Identities (NHIs) that outnumber humans by orders of magnitude, DSPM tracks where PII/secrets actually sit (including forgotten snapshots), and SSPM secures external SaaS tenants and third-party OAuth grants.",
+      "Teams provision infrastructure, permissions, data copies, and SaaS connectors through APIs. No single person can track all of it by hand. Cloud Security Posture Management (CSPM) finds control-plane drift, such as open buckets and unencrypted volumes. Cloud Infrastructure Entitlement Management (CIEM) removes unused permissions. Non-human identities (NHIs) outnumber people many times over, so CIEM covers them too. Data Security Posture Management (DSPM) records where personal PII or secrets sit, including forgotten snapshots. SaaS Security Posture Management (SSPM) secures SaaS tenants and third-party OAuth grants.",
     standards: [
       "CIS Cloud Foundations Benchmarks (AWS / Azure / GCP)",
       "CSA Cloud Controls Matrix (CCM v4)",
@@ -847,9 +847,9 @@ resource "aws_iam_role_policy" "worker_policy" {
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Combine agentless disk-snapshot scanning, runtime workload sensors, and cross-layer attack-path graphs to detect and sever toxic combinations linking public exposure, CVEs, secrets, and sensitive data.",
+      "Scan disk snapshots without agents. Run lightweight workload sensors. Build graphs that connect exposure across layers. Then find and cut risky combinations of public exposure, CVEs, secrets, and sensitive data.",
     mentalModel:
-      "Flat CVE counts overwhelm security teams because severity scores ignore reachability and blast radius. Cloud-Native Application Protection Platforms (CNAPPs) merge Cloud Workload Protection (CWPP) signals (packages, CVEs, plaintext secrets, runtime processes) with cloud control-plane topology (ingress routes, IAM trusts, KMS keys, DSPM tags). Security teams fix the choke points where an internet-exposed vulnerability meets an over-privileged identity and high-value data.",
+      "A flat list of CVEs overwhelms teams because severity scores ignore reachability and blast radius. Cloud-Native Application Protection Platforms (CNAPPs) join Cloud Workload Protection (CWPP) signals (packages, CVEs, plaintext secrets, runtime processes) with cloud control-plane topology (ingress routes, IAM trusts, KMS keys, DSPM tags). Teams then fix the choke points. Those are the spots where an internet-exposed vulnerability, an over-privileged identity, and high-value data link together.",
     standards: [
       "NIST SP 800-190 (Application Container Security)",
       "CISA BOD 26-04 (Exposure-Driven Risk)",
@@ -1042,9 +1042,9 @@ resource "aws_iam_role_policy" "web_role" {
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Enforce non-overridable multi-account security boundaries via SCPs, Azure Policy, and GCP VPC Service Controls while keeping compute in private subnets with controlled egress.",
+      "Set org-level rules that teams cannot override: AWS Service Control Policies (SCPs), Azure Policy, and GCP VPC Service Controls. Keep compute in private subnets and control outbound traffic.",
     mentalModel:
-      "Counting on every product team to configure least privilege and private networking in every account fails under delivery pressure. Organizational guardrails establish hard ceiling limits (what no account admin can ever turn off, such as CloudTrail or public bucket blocks), while private networking removes public IPs from compute and constrains outbound traffic through inspected VPC endpoints and DNS firewalls so compromised hosts cannot freely exfiltrate data.",
+      "Under delivery pressure, teams cannot always configure least privilege and private networking. Organizational guardrails set hard limits. No account admin can turn them off. Examples are CloudTrail blocks and public bucket blocks. Private networking removes public IPs from compute. It sends outbound traffic through inspected VPC endpoints and DNS firewalls. Then compromised hosts cannot freely send data out.",
     standards: [
       "CIS Multi-Account Landing Zone / AWS Foundations",
       "NIST SP 800-207 (Zero Trust Network Architecture)",
@@ -1258,9 +1258,9 @@ resource "aws_iam_role_policy" "web_role" {
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Enforce session-oriented IMDSv2 metadata tokens with strict hop limits on compute nodes, secure ECS/container credential endpoints, and harden serverless triggers, IAM roles, and secret injection.",
+      "Require session metadata tokens (IMDSv2) with tight hop limits on compute nodes. Secure the ECS and container credential endpoints. Harden serverless triggers, IAM roles, and secret injection.",
     mentalModel:
-      "Cloud metadata endpoints sit at link-local addresses (169.254.169.254) reachable from any local process or SSRF bug on the host. IMDSv2 breaks naive GET-only SSRF by requiring a PUT handshake carrying a custom header (X-aws-ec2-metadata-token-ttl-seconds) and dropping packets whose IP TTL exceeds the hop limit. However, IMDSv2 does not protect against local RCE or ECS task metadata GET endpoints (169.254.170.2), while serverless apps shift the risk surface to unauthenticated event triggers and plaintext environment secrets.",
+      "Cloud metadata endpoints sit at link-local addresses, such as 169.254.169.254. Any local process or server-side request forgery (SSRF) bug can reach them. IMDSv2 breaks simple GET-based SSRF. The client must send a PUT handshake with a custom header (X-aws-ec2-metadata-token-ttl-seconds). The service drops packets whose IP TTL exceeds the hop limit. But IMDSv2 does not stop local RCE. It also does not protect ECS task metadata GET endpoints (169.254.170.2). Serverless apps shift risk to unauthenticated event triggers and plaintext environment secrets.",
     standards: [
       "OWASP Top 10:2025 A01 (Broken Access Control / SSRF)",
       "OWASP Serverless Top 10",
@@ -1454,9 +1454,9 @@ resource "aws_lambda_function" "processor" {
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Minimize container attack surface by building minimal/distroless images without shells or package managers, running as non-root UIDs, mounting read-only root filesystems, dropping all capabilities, and pinning by immutable sha256 digest.",
+      "Shrink the container attack surface. Build minimal or distroless images with no shells or package managers. Run as a non-root UID (user identifier), mount a read-only root filesystem, drop all capabilities, and pin images by immutable sha256 digest.",
     mentalModel:
-      "A container image defines both the software supply chain and the runtime toolkit available to an attacker after RCE. Shipping a full Debian or Alpine userland gives attackers curl, tar, shells, and hundreds of unrelated CVEs, while running as UID 0 with default capabilities lets container-process flaws manipulate network or filesystem internals. Distroless multi-stage builds combined with immutable sha256 digests and runtime read-only/non-root constraints remove both the post-exploitation tools and mutable tag tampering.",
+      "A container image carries the software supply chain and the runtime toolkit an attacker gets after RCE (remote code execution). A full Debian or Alpine userland gives attackers curl, tar, shells, and hundreds of unrelated CVEs. Running as UID 0 with default capabilities lets one process flaw change network or filesystem state. Distroless multi-stage builds, immutable sha256 digests, read-only filesystems, and non-root runtimes remove the attack tools and stop tag tampering.",
     standards: [
       "CIS Docker Benchmark",
       "NIST SP 800-190 (Container Image Security)",
@@ -1615,9 +1615,9 @@ ENTRYPOINT ["/api"]`,
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Lock down Kubernetes clusters by enforcing Restricted Pod Security Standards, namespace-scoped least-privilege RBAC without auto-mounted tokens, default-deny NetworkPolicies, etcd KMS encryption, and kube-bench CIS validation.",
+      "Lock down Kubernetes clusters. Enforce the Restricted Pod Security Standards, least-privilege RBAC (Role-Based Access Control) per namespace with no auto-mounted tokens, default-deny NetworkPolicies, etcd encryption through a KMS (Key Management Service), and kube-bench CIS checks.",
     mentalModel:
-      "Out-of-the-box Kubernetes prioritizes developer velocity: pods auto-mount ServiceAccount API tokens, flat CNI networking permits any pod to probe control-plane or database ports, and permissive manifests can mount hostPath or run privileged. Hardening enforces four concentric boundaries: pod-to-node isolation (Restricted PSS), pod-to-API authorization (least-privilege RBAC + token opt-out), pod-to-pod network segmentation (default-deny NetworkPolicy), and control-plane state protection (etcd encryption + mTLS).",
+      "Kubernetes defaults favor developer speed. Pods auto-mount ServiceAccount API tokens. Flat pod networking lets any pod probe control-plane or database ports. Permissive manifests can mount hostPath or run privileged. Hardening sets four rings of control: pod to node with the Restricted PSS (Pod Security Standards), pod to API server with least-privilege RBAC and token opt-out, pod to pod with default-deny NetworkPolicy, and control-plane data with etcd encryption plus mTLS.",
     standards: [
       "CIS Kubernetes Benchmark",
       "Kubernetes Pod Security Standards (Restricted)",
@@ -1859,9 +1859,9 @@ spec:
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Intercept Kubernetes API requests in-flight before etcd persistence using OPA Gatekeeper, Kyverno, or native CEL ValidatingAdmissionPolicy to block unsigned images, unapproved registries, mutable tags, and insecure manifests.",
+      "Intercept Kubernetes API requests before they reach etcd. Use OPA Gatekeeper, Kyverno, or the native CEL ValidatingAdmissionPolicy to block unsigned images, unapproved registries, mutable tags, and unsafe manifests.",
     mentalModel:
-      "Pre-merge CI checks (Stage 6 #87) cannot stop direct kubectl apply commands, compromised CI tokens, or dynamic Helm mutations inside the cluster. Dynamic Admission Control sits on the Kubernetes API server critical path between authentication/RBAC and etcd persistence: mutating webhooks normalize defaults first, and validating webhooks (or native in-process CEL policies) enforce non-bypassable invariants before any object becomes cluster state.",
+      "CI checks before a merge cannot stop a direct `kubectl apply`, a stolen CI token, or a Helm change made inside the cluster. Dynamic Admission Control sits in the Kubernetes API server path, between authentication and etcd persistence. Mutating webhooks normalize defaults first. Validating webhooks, or native in-process CEL (Common Expression Language) policies, then enforce rules that no workload can bypass before the object becomes cluster state.",
     standards: [
       "Kubernetes Dynamic Admission Control Architecture",
       "NSA/CISA Kubernetes Hardening Guide",
@@ -2063,9 +2063,9 @@ all_containers contains c if { some c in object.get(pod_spec, "ephemeralContaine
     type: "Defensive",
     difficulty: "Expert",
     summary:
-      "Execute verifier-safe eBPF programs inside the Linux kernel to observe syscalls, file opens, and sockets with container context and synchronously block zero-days, reverse shells, and container escapes.",
+      "Run verifier-safe eBPF programs inside the Linux kernel. Observe system calls, file opens, and sockets with container context. Block zero-days, reverse shells, and container escapes at the moment they happen.",
     mentalModel:
-      "Image scans and admission controllers only attest to static files present at startup; they are blind once a running service suffers memory corruption, deserialization RCE, or credential abuse. eBPF attaches sandboxed bytecode directly to Linux kernel tracepoints, kprobes, and BPF_LSM hooks, observing every execve, openat, and tcp_connect with exact Kubernetes pod/namespace metadata. Unlike user-space LD_PRELOAD or polling tools, kernel eBPF cannot be unhooked by an unprivileged container process and can terminate malicious actions synchronously via BPF_LSM before the syscall completes.",
+      "Image scans and admission controllers check static files at startup. They see nothing after a running service hits memory corruption, deserialization RCE, or credential theft. eBPF (extended Berkeley Packet Filter) loads sandboxed bytecode into Linux kernel tracepoints, kprobes, and BPF_LSM hooks. It records every execve, openat, and tcp_connect with the exact pod and namespace. An unprivileged container process cannot unhook kernel probes the way it can unhook user-space LD_PRELOAD tools. BPF_LSM can even reject a system call before it finishes.",
     standards: [
       "MITRE ATT&CK Containers & Linux Matrices",
       "MITRE D3FEND D3-SPP / D3-FA (Process & File Monitoring)",

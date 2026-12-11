@@ -9,9 +9,9 @@ export const stage1aTechniques: Technique[] = [
     type: "Offensive",
     difficulty: "Foundation",
     summary:
-      "Exploiting unsanitized database query concatenation to alter query logic, bypass authentication, fingerprint schemas, and exfiltrate records directly or out-of-band.",
+      "In SQL injection (SQLi), attackers send Structured Query Language code through unsanitized input to change query logic, bypass login, map the schema, and steal records.",
     mentalModel:
-      "SQL injection happens when an application mixes the control plane (SQL syntax and keywords) with the data plane (untrusted user input) inside a single string sent to the database parser. Because the SQL engine cannot tell where developer-authored syntax ends and user data begins, metacharacters like quotes, comments, or operators break out of string or numeric literals and rewrite the query's abstract syntax tree.",
+      "The app mixes SQL syntax and untrusted data in one string. The parser cannot separate them, so quotes, comments, and operators break out of the literal and rewrite the query tree.",
     standards: [
       "OWASP Top 10:2025 A05 (Injection)",
       "OWASP ASVS 5.0 V1.2.4 (Parameterized Database Queries)",
@@ -217,9 +217,9 @@ export async function findOrders(req: Request, res: Response) {
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Enforcing strict separation between compiled SQL command structure and untrusted data values using protocol-level bind parameters and safe ORM query builders.",
+      "Keep compiled SQL command structure and untrusted data apart, using protocol-level bind parameters and safe Object-Relational Mapper (ORM) query builders.",
     mentalModel:
-      "Parameterized queries eliminate SQL injection at the parser boundary: the application sends the query template with placeholders ($1, ?, :name) and the values in separate protocol fields. The database parses the template into a fixed syntax tree before any value is applied, so bound values are only ever literals, never SQL grammar. The control fails only where code builds SQL text from strings: raw escape hatches, identifiers, and dynamic SQL inside stored procedures.",
+      "The app sends a query template with placeholders ($1, ?, :name) plus values in separate protocol fields. The database parses the template first, so bound values stay literals and never become SQL grammar. The control fails only where code builds SQL text from strings: raw escape hatches, identifiers, and dynamic SQL in stored procedures.",
     standards: [
       "OWASP Top 10:2025 A05 (Injection)",
       "OWASP ASVS 5.0 V1.2.4 (Parameterized Database Queries)",
@@ -416,9 +416,9 @@ export async function listAuditEvents(
     type: "Offensive",
     difficulty: "Intermediate",
     summary:
-      "Manipulating structured query operators, JSON object types, and server-side evaluation expressions in document databases like MongoDB to bypass authentication or exfiltrate secrets.",
+      "Abuse structured query operators, JSON object types, and server-side evaluation in document databases like MongoDB to bypass login or steal secrets.",
     mentalModel:
-      "NoSQL databases do not use SQL text strings, so developers often assume they are immune to injection. However, when a JSON body or query-string parser deserializes untrusted input into nested objects or arrays, query operators like $ne, $gt, or $regex slip directly into the database query AST and transform a literal equality check into a boolean or pattern-matching predicate.",
+      "NoSQL databases do not use SQL text, so developers think they cannot be injected. But a JSON body parser turns untrusted input into nested objects, and query operators like $ne, $gt, or $regex then reach the query tree. An equality check becomes a boolean or pattern match.",
     standards: [
       "OWASP Top 10:2025 A05 (Injection)",
       "OWASP ASVS 5.0 V1.2.4 (Parameterized Database Queries, incl. NoSQL)",
@@ -621,9 +621,9 @@ export async function verifyReset(req: Request, res: Response) {
     type: "Offensive",
     difficulty: "Intermediate",
     summary:
-      "Injecting shell metacharacters, CLI flags, directory filter syntax, or XML path predicates into backend OS, LDAP, or XPath interpreters to execute commands or bypass lookups.",
+      "Send shell metacharacters, CLI flags, LDAP filter syntax, or XML path predicates into OS, LDAP (Lightweight Directory Access Protocol), or XPath interpreters to run commands or change lookups.",
     mentalModel:
-      "Every backend interpreter outside SQL - whether /bin/sh, an LDAP directory server, or an XPath engine - evaluates structured grammar from strings. When user input reaches a shell command line, a directory search filter, or an XPath predicate without boundary separation or canonical escaping, attacker syntax breaks out of the intended argument or literal value.",
+      "Backend interpreters such as /bin/sh, an LDAP directory server, or an XPath engine all read grammar from strings. When user input reaches a command line, search filter, or predicate without clean separation, attacker syntax breaks out of the argument or literal value.",
     standards: [
       "OWASP Top 10:2025 A05 (Injection)",
       "OWASP ASVS 5.0 V1.2.5 (OS Command) / V1.2.6 (LDAP) / V1.2.7 (XPath)",
@@ -821,9 +821,9 @@ def dns_check():
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Validating all untrusted inputs server-side against strict positive rules (exact types, bounds, enums, and canonical formats) rather than brittle denylists.",
+      "Check every untrusted input on the server against strict positive rules: exact types, bounds, allowed values, and canonical formats. Do not rely on blocklists.",
     mentalModel:
-      "Denylists fail because parsers and encodings are complex: blocking '<script>' or '../' forces defenders to anticipate every bypass encoding, alias, and parser quirk forever. Positive allowlist validation flips the problem by defining the exact small set of characters, types, ranges, and structural invariants that are valid for the business domain and rejecting everything else before processing.",
+      "Blocklists fail because parsers and encodings are complex: blocking '<script>' or '../' means chasing every bypass forever. Allowlists do the opposite. Define the small set of characters, types, ranges, and formats valid for the domain, then reject everything else before processing.",
     standards: [
       "OWASP ASVS 5.0 V2.2 (Input Validation)",
       "OWASP Top 10:2025 A05 (Injection) / A06 (Insecure Design)",
@@ -987,9 +987,9 @@ export function parseExportParams(rawBody: unknown) {
     type: "Offensive",
     difficulty: "Foundation",
     summary:
-      "Injecting attacker-controlled JavaScript into victim browsers to hijack authenticated actions, steal tokens or sensitive DOM state, and bypass CSRF protections.",
+      "Put attacker JavaScript into victim browsers to hijack logged-in actions, steal tokens or page data, and bypass Cross-Site Request Forgery (CSRF) protections.",
     mentalModel:
-      "The browser trusts any executable script running inside an origin under the Same-Origin Policy (SOP). Whenever untrusted input is placed into an HTML, attribute, URL, or JavaScript execution sink without context-appropriate escaping or isolation, the browser cannot distinguish user data from first-party application code and runs the payload with full origin privileges.",
+      "The browser trusts any script running inside an origin under the Same-Origin Policy (SOP). When untrusted input lands in an HTML, attribute, URL, or JavaScript sink without the right escaping, the browser runs the payload with full privileges of that origin.",
     standards: [
       "OWASP Top 10:2025 A05 (Injection)",
       "OWASP ASVS 5.0 V1.2 (Encoding & Injection Prevention)",
@@ -1157,9 +1157,9 @@ try {
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Applying encoding matched to the exact rendering context (HTML, attribute, JS, URL, CSS) and using DOM-aware HTML sanitization with Trusted Types when rich markup is required.",
+      "Match the output encoder to each rendering context: HTML, attribute, JavaScript, URL, or CSS. Clean rich markup with an HTML sanitizer and enforce Trusted Types.",
     mentalModel:
-      "No single escaping function works everywhere because HTML, HTML attributes, JavaScript strings, URLs, and CSS use completely different tokenizers. Encoding '<' as '&lt;' neutralizes HTML text nodes, yet does nothing inside an unquoted attribute or a javascript: URL. Defense requires matching the encoder to the destination grammar - and when rich HTML must be accepted, parsing and pruning it through a secure DOM sanitizer.",
+      "Each output context parses text differently: HTML body, attributes, JavaScript strings, URLs, and CSS. No single escape function fits all of them. Encoding '<' as '&lt;' protects HTML text, not unquoted attributes or `javascript:` URLs. Match the encoder to the destination grammar. For rich HTML, use a Document Object Model (DOM) sanitizer that keeps only safe nodes.",
     standards: [
       "OWASP ASVS 5.0 V1.2 / V1.3 (Encoding & HTML Sanitization)",
       "OWASP Top 10:2025 A05 (Injection)",
@@ -1339,9 +1339,9 @@ export function renderReleaseNotes(container: HTMLElement, dirtyHtml: string) {
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Constraining executable script origins, framing ancestors, base URIs, and network endpoints at the browser layer to limit XSS blast radius and stop clickjacking.",
+      "Use a browser Content Security Policy (CSP) to allow only trusted script sources, frame ancestors, base URIs, and network endpoints. CSP limits cross-site scripting (XSS) damage and blocks clickjacking.",
     mentalModel:
-      "Even with careful encoding, complex frontends occasionally ship an XSS or DOM sink bug. Content Security Policy (CSP) acts as a browser-enforced execution sandbox: instead of trusting every script tag or network request inside an origin, the server declares cryptographically random per-response nonces or hashes, turning injected <script> tags and inline handlers into dead text.",
+      "Careful encoding still misses bugs in large frontends. CSP is a browser-enforced second layer. The server stops trusting all scripts and requests by default. It sends a fresh cryptographic nonce or hash with every response. The browser runs only scripts with that nonce and treats injected <script> tags and inline handlers as plain text.",
     standards: [
       "W3C Content Security Policy Level 3",
       "OWASP ASVS 5.0 V3.4.3 (Content Security Policy)",
@@ -1514,9 +1514,9 @@ export function strictCspMiddleware(req: Request, res: Response, next: NextFunct
     type: "Offensive",
     difficulty: "Foundation",
     summary:
-      "Testing whether an attacker-controlled website can coerce an authenticated victim browser into issuing unintended state-changing requests using ambient session credentials.",
+      "Test whether an attacker site can make an authenticated browser send state-changing requests without user intent. The browser sends these requests with its ambient session credentials.",
     mentalModel:
-      "Browsers automatically attach ambient credentials (session cookies, HTTP Basic auth, client certificates) to cross-site HTTP requests triggered by forms, images, or redirects. If a server relies solely on ambient cookies to authorize a state change without verifying request intent (CSRF token, custom header, or SameSite isolation), any page the victim visits can forge actions on their behalf.",
+      "Browsers attach ambient credentials (cookies, HTTP Basic auth, client certificates) to many cross-site requests. A form, image, or redirect can trigger these requests. If the server authorizes a state change with cookies alone and does not check request intent, any page can forge actions for the victim. Defenses add proof of intent: a Cross-Site Request Forgery (CSRF) token, a custom header, or SameSite cookie isolation.",
     standards: [
       "OWASP Top 10:2025 A01 (Broken Access Control)",
       "OWASP ASVS 5.0 V3.5 (CSRF)",
@@ -1684,9 +1684,9 @@ export async function updateEmail(req: Request, res: Response) {
     type: "Defensive",
     difficulty: "Foundation",
     summary:
-      "Preventing forged cross-site state changes by binding unpredictable session-scoped anti-CSRF tokens, validating Fetch Metadata headers, and hardening cookie flags.",
+      "Stop forged cross-site state changes. Bind a fresh Anti-CSRF token to each session, validate Fetch Metadata headers, and harden cookie flags.",
     mentalModel:
-      "Anti-CSRF defense proves request intent: a third-party website can make the victim's browser send cookies automatically, but Same-Origin Policy prevents it from reading an unpredictable token from the legitimate site or forging custom headers/Fetch Metadata. Layering session-bound tokens, __Host- cookies, and Sec-Fetch-Site checks creates resilient protection even if one layer is misconfigured.",
+      "Anti-CSRF defense proves the request is intended. Another site can make the victim browser send cookies, but it cannot read the legitimate site's unpredictable token or forge custom headers. The Same-Origin Policy (SOP) blocks that read. Layer the defenses: session-bound tokens, `__Host-` cookies, and Sec-Fetch-Site checks. One layer can be misconfigured, the others still hold.",
     standards: [
       "OWASP ASVS 5.0 V3.5 (CSRF Defense)",
       "OWASP Top 10:2025 A01 (Broken Access Control)",
@@ -1873,9 +1873,9 @@ export function csrfGuard(req: Request, res: Response, next: NextFunction) {
     type: "Both",
     difficulty: "Foundation",
     summary:
-      "Testing whether an attacker can embed sensitive pages inside transparent or cropped iframes to hijack user clicks, and defending with CSP frame-ancestors.",
+      "Test whether an attacker can embed sensitive pages in transparent or cropped iframes to hijack user clicks. Defend with Content Security Policy (CSP) frame-ancestors.",
     mentalModel:
-      "Clickjacking exploits visual trust: a user believes they are clicking a harmless button on an attacker's page, while a transparent <iframe> overlaid above or aligned beneath the cursor actually delivers that click to an authenticated control (such as deleting an account, granting OAuth permissions, or transferring funds) on the target origin.",
+      "Clickjacking attacks visual trust. A user believes they are clicking a harmless button on the attacker's page. A nearly invisible `<iframe>` sits above or under the cursor. That click really lands on a sensitive control on the target site, such as deleting an account, approving an OAuth app, or moving money.",
     standards: [
       "OWASP Top 10:2025 A02 (Security Misconfiguration)",
       "OWASP ASVS 5.0 V3.4.6",
@@ -2034,9 +2034,9 @@ X-Frame-Options: DENY
     type: "Both",
     difficulty: "Intermediate",
     summary:
-      "Detecting permissive Cross-Origin Resource Sharing policies that leak authenticated responses to untrusted sites, and restricting origins with exact allowlists.",
+      "Detect permissive Cross-Origin Resource Sharing (CORS) policies that leak logged-in responses to untrusted sites. Restrict origins with exact allowlists.",
     mentalModel:
-      "By default, the browser's Same-Origin Policy (SOP) allows a malicious site to trigger cross-origin requests but forbids JavaScript from reading the response body. Cross-Origin Resource Sharing (CORS) selectively relaxes that read barrier via Access-Control-Allow-Origin (ACAO) headers. When an API dynamically reflects untrusted Origin headers or trusts 'null' alongside Access-Control-Allow-Credentials: true, any external site can read private authenticated API responses directly from the victim's browser.",
+      "The browser's Same-Origin Policy (SOP) lets a malicious site send cross-site requests. The browser also hides the response body from that site's JavaScript. CORS relaxes this hiding through the `Access-Control-Allow-Origin` (ACAO) header. If an API copies the untrusted `Origin` header back, or accepts the value `null` together with `Access-Control-Allow-Credentials: true`, any external site can read private responses from the victim's browser.",
     standards: [
       "OWASP Top 10:2025 A01 / A02",
       "OWASP ASVS 5.0 V3.4.2",
@@ -2211,9 +2211,9 @@ export function strictCorsMiddleware(req: Request, res: Response, next: NextFunc
     type: "Offensive",
     difficulty: "Intermediate",
     summary:
-      "Coercing a backend server, webhook runner, or headless renderer to issue outbound requests toward internal admin panels, localhost services, or cloud metadata endpoints.",
+      "Make a backend server, webhook runner, or headless renderer send requests on your behalf. Aim them at internal admin panels, localhost services, or cloud metadata endpoints.",
     mentalModel:
-      "Backend servers sit inside trusted private network perimeters (VPCs, loopback interfaces, link-local metadata endpoints) that external attackers cannot reach directly. When an application accepts a URL, webhook, or resource reference from an attacker and fetches it server-side without strict destination controls, the attacker turns the server into an internal network proxy.",
+      "Backend servers sit inside trusted private networks. Examples are private cloud networks (VPCs), the loopback interface, and link-local metadata endpoints. Outside attackers cannot reach these directly. When an application accepts an attacker's URL, webhook, or resource link and fetches it server-side with no strict destination controls, the attacker turns the server into an internal network proxy.",
     standards: [
       "OWASP Top 10:2025 A01 (Broken Access Control - absorbed SSRF)",
       "OWASP API Security Top 10:2023 API7 (SSRF)",
@@ -2387,9 +2387,9 @@ export async function importAvatar(req: Request, res: Response) {
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Neutralizing SSRF and DNS rebinding by enforcing domain allowlists, resolving and pinning public IPs at socket connection time, blocking private CIDR ranges, and disabling automatic redirects.",
+      "Stop Server-Side Request Forgery (SSRF) and DNS rebinding. Enforce domain allowlists, resolve and pin public IP addresses at socket connect time, block private IPv4 ranges (CIDR), and turn off automatic redirects.",
     mentalModel:
-      "Validating a URL string or doing a pre-flight DNS lookup before calling fetch() creates a Time-of-Check to Time-of-Use (TOCTOU) race condition: a malicious DNS server with TTL=0 can return a public IP during the check and an internal IP when the HTTP client connects. True SSRF defense validates the destination inside the network dialer itself, pinning the checked public IP onto the socket while blocking redirects and enforcing VPC egress firewalls.",
+      "Checking a URL string, or doing a DNS lookup before calling `fetch()`, opens a Time-of-Check to Time-of-Use (TOCTOU) race. A malicious DNS server with TTL=0 can answer with a public IP during the check and an internal IP when the HTTP client connects. Solid SSRF defense checks the destination inside the network dialer itself. It pins the checked public IP onto the socket, blocks redirects, and enforces private cloud (VPC) egress firewalls.",
     standards: [
       "OWASP ASVS 5.0 V1.3 / V13 (SSRF & Egress Configuration)",
       "OWASP Top 10:2025 A01 (Broken Access Control)",
@@ -2610,9 +2610,9 @@ export async function safeHttpsGet(rawUrl: string): Promise<string> {
     type: "Both",
     difficulty: "Intermediate",
     summary:
-      "Exploiting XML parsers configured with DTDs or external entities enabled to read local server files or perform SSRF, and hardening parsers by disabling DTDs completely.",
+      "Exploit XML parsers that still allow DTDs or external entities to read local server files or perform Server-Side Request Forgery (SSRF). Harden parsers by disabling DTDs completely.",
     mentalModel:
-      "XML includes Document Type Definitions (DTDs) that let a document declare reusable entities - including SYSTEM entities referencing local files (file:///etc/passwd) or internal HTTP endpoints. When an application feeds untrusted XML into a parser with DTD processing or XInclude enabled by default, the parser fetches and expands external resources during parsing before application logic ever inspects the DOM.",
+      "XML documents can declare Document Type Definitions (DTDs). A DTD can define reusable entities, including SYSTEM entities that point to local files (`file:///etc/passwd`) or to internal HTTP endpoints. When an application feeds untrusted XML into a parser that has DTD processing or XInclude enabled by default, the parser fetches and expands those external resources during parsing, before application logic ever looks at the DOM.",
     standards: [
       "OWASP Top 10:2025 A02 / A05",
       "OWASP ASVS 5.0 V1.5 (Safe XML Parsing & Deserialization)",

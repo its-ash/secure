@@ -84,8 +84,8 @@ export default async function StageDetailPage({
               </span>
             </div>
 
-            <h1 className="editorial-caps text-3xl text-foreground sm:text-5xl">
-              {stage.title}
+            <h1 className="editorial-caps text-3xl text-cream sm:text-5xl">
+              <span className="text-accent">stage {stage.id}</span>: {stage.title}
             </h1>
 
             <p className="max-w-[64ch] text-base leading-relaxed text-pretty text-muted-foreground">
@@ -93,11 +93,11 @@ export default async function StageDetailPage({
             </p>
           </div>
 
-          <div className="card bg-surface-muted/75 p-5 text-foreground">
-            <p className="font-mono text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-              Field context
+          <div className="rounded-card border border-border-subtle border-l-2 border-l-warn bg-code p-5">
+            <p className="font-mono text-[11px] font-bold tracking-wider text-warn uppercase">
+              <span aria-hidden="true">&gt;</span> field context
             </p>
-            <p className="mt-1.5 max-w-[68ch] text-sm leading-relaxed text-foreground sm:text-base">
+            <p className="mt-1.5 max-w-[68ch] text-sm leading-relaxed text-cream sm:text-base">
               {stage.contextNote}
             </p>
           </div>
@@ -120,9 +120,9 @@ export default async function StageDetailPage({
           <div className="flex flex-wrap items-end justify-between gap-3">
             <h2
               id="syllabus-heading"
-              className="display-heading text-3xl text-foreground sm:text-4xl"
+              className="display-heading text-3xl text-cream sm:text-4xl"
             >
-              Syllabus{" "}
+              <span className="text-accent">$</span> syllabus{" "}
               <span className="text-muted-foreground tabular-nums">({stageTechs.length})</span>
             </h2>
             {stageTechs[0] && (
@@ -146,12 +146,12 @@ export default async function StageDetailPage({
               href={`/stages/${prevStage.slug}/`}
               className="group card card-link flex items-center gap-3 p-4"
             >
-              <ArrowLeft className="size-4 shrink-0 text-foreground" aria-hidden="true" />
+              <ArrowLeft className="size-4 shrink-0 text-cream" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="font-mono text-xs font-bold text-muted-foreground uppercase tabular-nums">
                   Previous · Stage {prevStage.id}
                 </p>
-                <p className="truncate text-sm font-bold text-foreground">
+                <p className="truncate text-sm font-bold text-cream">
                   {prevStage.shortTitle}
                 </p>
               </div>
@@ -168,26 +168,26 @@ export default async function StageDetailPage({
                 <p className="font-mono text-xs font-bold text-muted-foreground uppercase tabular-nums">
                   Next · Stage {nextStage.id}
                 </p>
-                <p className="truncate text-sm font-bold text-foreground">
+                <p className="truncate text-sm font-bold text-cream">
                   {nextStage.shortTitle}
                 </p>
               </div>
-              <ArrowRight className="size-4 shrink-0 text-foreground" aria-hidden="true" />
+              <ArrowRight className="size-4 shrink-0 text-cream" aria-hidden="true" />
             </Link>
           ) : (
             <Link
               href="/roadmap/"
-              className="group card card-link flex items-center gap-3 bg-ink-solid p-4 text-right text-ink-foreground"
+              className="group flex items-center gap-3 rounded-card border border-accent/40 bg-accent-soft p-4 text-right"
             >
               <div className="min-w-0 flex-1">
-                <p className="font-mono text-xs font-bold uppercase opacity-80">
-                  Finished the stages?
+                <p className="font-mono text-xs font-bold uppercase text-accent opacity-80">
+                  finished the stages?
                 </p>
-                <p className="truncate text-sm font-bold">
-                  Open the {ROADMAP_TOTAL_MONTHS}-month roadmap
+                <p className="truncate font-mono text-sm font-bold text-accent">
+                  open the {ROADMAP_TOTAL_MONTHS}-month roadmap
                 </p>
               </div>
-              <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
+              <ArrowUpRight className="size-4 shrink-0 text-accent" aria-hidden="true" />
             </Link>
           )}
         </nav>

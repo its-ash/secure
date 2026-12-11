@@ -9,9 +9,9 @@ export const stage10Techniques: Technique[] = [
     type: "Offensive",
     difficulty: "Intermediate",
     summary:
-      "Establishing durable host and account persistence across Run keys, scheduled tasks, services, WMI event subscriptions, Linux systemd units, and cloud identity footholds, then detecting each mechanism from the artifact it must write.",
+      "Getting durable host and account persistence with Run keys, scheduled tasks, services, WMI event subscriptions, Linux systemd units, and cloud identity objects, then detecting each mechanism from the artifact it must write.",
     mentalModel:
-      "Persistence is not a payload problem, it is a registration problem: every durable mechanism is a legitimate operating-system extension point that the attacker must write to once. Because each extension point leaves a distinct, durable artifact (a registry value, a task XML file, a service ImagePath, a WMI filter-to-consumer binding, a unit file, an added credential), the defender who enumerates extension points and their write history has a complete and finite detection surface. The attacker's advantage is that only one of dozens of extension points needs to remain unmonitored.",
+      "Persistence is a registration problem, not a payload problem: every durable mechanism is a legitimate operating-system extension point that the attacker must write to once. Each extension point leaves a distinct durable artifact: a registry value, a task XML file, a service ImagePath, a WMI filter-to-consumer binding, a unit file, or an added credential. A defender who lists the extension points and their write history therefore faces a finite detection surface. The attacker's advantage is that only one of dozens of extension points has to stay unmonitored.",
     standards: [
       "MITRE ATT&CK: TA0003 Persistence (T1547.001, T1053.005, T1543.003, T1546.003, T1543.002)",
       "MITRE D3FEND: D3-SICA (System Configuration Analysis)",
@@ -21,30 +21,30 @@ export const stage10Techniques: Technique[] = [
       {
         title: "Registry Autostart Extension Points",
         explanation:
-          "Run, RunOnce, and RunServices keys exist per-user (HKCU) and per-machine (HKLM), and the same autostart class continues in services, drivers, Winlogon shell and userinit values, AppInit_DLLs, IFEO debugger hijacks, and screensaver and print-monitor keys. HKCU write access requires only the logged-on user's token, so a low-privilege foothold is enough.",
+          "Run, RunOnce, and RunServices keys exist per-user (HKCU) and per-machine (HKLM). The same autostart class continues in services, drivers, Winlogon shell and userinit values, AppInit_DLLs, IFEO debugger hijacks, and screensaver and print-monitor keys. Writing to HKCU needs only the logged-on user's token, so a low-privilege foothold is enough.",
         keyMechanism:
-          "The loader (userinit, winlogon, smss, or explorer) reads the registration value at logon or boot and executes the referenced path with the privileges of that loader, with no signature requirement on the value's data.",
+          "At logon or boot, the loader (userinit, winlogon, smss, or explorer) reads the registered value and runs the path it points to, with the loader's privileges and no signature check on the value data.",
       },
       {
         title: "Scheduled Tasks, Services and WMI Subscriptions",
         explanation:
-          "Task Scheduler XML definitions support logon, boot, idle, and event-triggered execution plus hidden settings, and task files persist in System32\\Tasks. Service creation requires elevation but yields SYSTEM execution, and WMI permanent event subscriptions pair an event filter with a consumer to run code on a recurring or event-driven trigger.",
+          "Task Scheduler XML definitions give logon, boot, idle, and event triggers plus a hidden setting, and task files stay in System32\\Tasks. Service creation needs elevation but yields SYSTEM execution. A WMI permanent event subscription pairs an event filter with a consumer to run code on a recurring or event-driven trigger.",
         keyMechanism:
-          "The trigger is the persistence: schtasks, the SCM, and the WMI repository all survive reboot and reload their registration from disk, so the payload is re-executed without any attacker interaction.",
+          "The trigger is the persistence: schtasks, the Service Control Manager (SCM), and the WMI repository all survive reboot and reload their registration from disk, so the payload runs again with no attacker action.",
       },
       {
         title: "Linux and Container Persistence",
         explanation:
-          "On Linux, systemd unit files, timers, cron and at jobs, LD_PRELOAD in /etc/ld.so.preload, shell profile and rc files, authorized_keys additions, and PAM modules provide equivalent autostart classes. Containers add sidecar mutation, admission-webhook backdoors, and malicious init-container or postStart lifecycle hooks.",
+          "On Linux, systemd unit files and timers, cron and at jobs, LD_PRELOAD through /etc/ld.so.preload, shell profile and rc files, authorized_keys lines, and PAM modules cover the same autostart classes. Containers add sidecar mutation, admission-webhook backdoors, and malicious init-container or postStart lifecycle hooks.",
         keyMechanism:
-          "Any file read by an init system, a login shell, or the dynamic linker becomes an execution trigger, which is why file-integrity monitoring of those paths matters more than process monitoring.",
+          "Any file read by an init system, a login shell, or the dynamic linker becomes an execution trigger, so file-integrity monitoring on those paths matters more than process monitoring.",
       },
       {
         title: "Identity and Account Persistence",
         explanation:
-          "Non-host persistence lives in the directory and the identity provider: added users and group memberships, AD CS certificate enrollment for a controlled principal, added federated identity credentials, new OAuth applications with mail or file scopes, added service principals, and registered devices. This class survives host rebuilds entirely.",
+          "Identity and identity-provider objects survive host rebuilds entirely: added users and group memberships, AD CS certificate enrollment for a principal the attacker controls, added federated identity credentials, new OAuth applications with mail or file scopes, added service principals, and registered devices.",
         keyMechanism:
-          "The credential itself is the implant: a certificate, refresh token, or app secret grants re-entry after every password reset and every reimage of the compromised endpoint.",
+          "The credential itself is the implant: a certificate, refresh token, or app secret grants re-entry after every password reset and every reimage of the endpoint.",
       },
     ],
     practicalExample: {
@@ -111,48 +111,48 @@ if ($drift.Count -gt 0) {
           "Treats autostart as a declarative allowlist: any registration whose executable path is absent from the approved baseline fails the run and produces a drift report, so new persistence cannot pass a routine compliance check.",
       },
       walkthrough: [
-        "Enumerate all autostart classes on a lab host: Run keys, non-Microsoft scheduled tasks, services, WMI consumers, systemd units, and cron.",
-        "Record the executable path and signing status of every registration and write the approved set to a version-controlled baseline file.",
-        "Create a benign test registration in each class and confirm the baseline check fails with a drift report naming the new entry.",
-        "Add the test registration to the baseline and confirm the check passes, then remove the test artifact and confirm the run is clean.",
+        "List all autostart classes on a lab host: Run keys, non-Microsoft scheduled tasks, services, WMI consumers, systemd units, and cron jobs.",
+        "Record the executable path and signing status of every registration. Store the approved set in a version-controlled baseline file.",
+        "Create one benign test registration in each class and confirm the check fails with a drift report that names the new entry.",
+        "Add the test registration to the baseline and confirm the check passes. Remove the test artifact and confirm the run is clean.",
       ],
     },
     caveats: [
       {
         title: "Run Key Alone Misses Most Modern Persistence",
         detail:
-          "Monitoring only HKCU and HKLM Run keys detects a shrinking minority of persistence. Scheduled tasks, WMI subscriptions, service ImagePath edits, COM hijacks, and cloud identity additions all survive the same reboot without touching a Run key, so an allowlist that covers only Run keys is a false sense of coverage.",
+          "Monitoring only HKCU and HKLM Run keys detects a shrinking minority of persistence. Scheduled tasks, WMI subscriptions, service ImagePath edits, COM hijacks, and cloud identity additions survive the same reboot without touching a Run key, so a Run-key-only allowlist gives false confidence.",
       },
       {
         title: "Task Scheduler Hidden Flag and Deleted Task Files",
         detail:
-          "A scheduled task can be created with the hidden setting so it does not appear in the Task Scheduler GUI, and deleting the XML file under System32\\Tasks leaves an orphaned registration in the registry that the service still executes. Compare registry task cache entries against task files rather than trusting one source.",
+          "A task can use the hidden setting, so it does not show in the Task Scheduler GUI. Deleting the XML file under System32\\Tasks leaves an orphaned registration in the registry that the service still runs. Compare registry task cache entries against task files instead of trusting one source.",
       },
       {
         title: "Legitimate Software Registers in the Same Classes",
         detail:
-          "Updaters, VPN clients, input-method editors, and vendor agents legitimately create per-user Run values and scheduled tasks, so raw enumeration produces heavy noise. Baseline the fleet before alerting, and alert on new registrations and on path or signer changes rather than on existence.",
+          "Updaters, VPN clients, input-method editors, and vendor agents legitimately create per-user Run values and scheduled tasks, so raw enumeration is noisy. Baseline the fleet before you alert, and alert on new registrations or on path and signer changes, not on existence.",
       },
     ],
     edgeCases: [
       {
         title: "Persistence Surviving Reimage via Identity Objects",
         scenario:
-          "A host is wiped and rebuilt, but the attacker previously added a certificate to an account for AD CS enrollment, a federated identity credential on an app registration, or a device object, so re-entry needs no host artifact at all.",
+          "The host is wiped and rebuilt, but the attacker already added a certificate for AD CS enrollment, a federated identity credential on an app registration, or a device object, so re-entry needs no host artifact.",
         mitigation:
-          "Audit directory and identity-provider writes with the same rigour as host autostart: alert on new certificate enrollments for privileged principals, new federated credentials, new app secrets, and new device registrations.",
+          "Audit directory and identity-provider writes as strictly as host autostart: alert on new certificate enrollments for privileged principals, new federated credentials, new app secrets, and new device registrations.",
       },
       {
         title: "WMI Subscription Consumer Without a File on Disk",
         scenario:
-          "A permanent WMI event subscription stores its consumer command inside the WMI repository, so a file-based scanner finds nothing on disk while the consumer re-executes after reboot.",
+          "A permanent WMI event subscription stores its consumer command inside the WMI repository. A file scanner finds nothing on disk, yet the consumer runs again after reboot.",
         mitigation:
           "Query root\\subscription for __EventFilter, __FilterToConsumerBinding, and all __EventConsumer subclasses, and alert on any new binding outside an approved set.",
       },
       {
-        title: "ComDlg32 and StartupApproved Blunting Cleanup",
+        title: "Leftover Artifacts Blunt Cleanup",
         scenario:
-          "After removing a Run value, the StartupApproved\\Run keys and the MUICache and ComDlg32\\LastVisited entries retain evidence of the previous path, so cleanup looks complete while forensic artifacts and sometimes re-creation logic remain.",
+          "After you remove a Run value, the StartupApproved\\Run keys and the MUICache and ComDlg32\\LastVisited entries keep evidence of the old path. Cleanup looks complete, but forensic artifacts and sometimes re-creation logic remain.",
         mitigation:
           "Include StartupApproved, UserAssist, and MUICache in the investigation scope, and verify removal by re-running the inventory instead of assuming the delete succeeded.",
       },
@@ -179,10 +179,10 @@ if ($drift.Count -gt 0) {
         "Build an isolated Windows and Linux lab VM, register one benign persistence artifact per class, and prove that a declarative autostart allowlist plus file-integrity monitoring detects every one.",
       tools: ["Autoruns", "Sysinternals Sysmon", "PowerShell ScheduledTasks", "auditd", "Wazuh"],
       verificationSteps: [
-        "Create a benign HKCU Run value and confirm the baseline check reports it as drift.",
-        "Create a hidden scheduled task with an onlogon trigger and confirm it appears in the inventory output.",
+        "Create a benign HKCU Run value and confirm the check reports it as drift.",
+        "Create a hidden scheduled task with an onlogon trigger and confirm the inventory lists it.",
         "Register a WMI permanent event consumer and confirm the root\\subscription query surfaces it.",
-        "Add a systemd unit on the Linux VM and confirm file-integrity monitoring flags the new file.",
+        "Add a systemd unit on the Linux VM and confirm file-integrity monitoring flags the new file within one scan cycle.",
       ],
     },
     relatedIds: [57, 58, 102, 108],
@@ -195,9 +195,9 @@ if ($drift.Count -gt 0) {
     type: "Both",
     difficulty: "Advanced",
     summary:
-      "Understanding remote thread creation, APC and section-based injection, process hollowing, and the userland hook, AMSI, and ETW bypasses used to run payloads inside trusted processes, together with the kernel telemetry and memory-scanning controls that survive userland unhooking.",
+      "How remote threads, APC and section injection, process hollowing, and the userland hook, AMSI, and ETW bypasses run payloads inside trusted processes, plus the kernel telemetry and memory-scan controls that survive userland unhooking.",
     mentalModel:
-      "Endpoint detection depends on interception points that live in the same address space as the attacker: userland API hooks, the AMSI provider loaded into the process, and the ETW session the sensor consumes. Any capability that can write to its own process memory can therefore also disable those interception points, so the durable detection surface is not the hook but the kernel callback, the process and image lineage, and the memory region itself. Injection is the mechanism that converts code execution into execution with a better reputation.",
+      "Endpoint detection depends on interception points inside the process itself: userland API hooks, the AMSI provider loaded into the process, and the ETW session the sensor reads. Anything that can write to its own process memory can also disable those points, so reliable detection sits in the kernel callback, the process and image lineage, and the memory region itself. Injection turns plain code execution into execution with a better reputation.",
     standards: [
       "MITRE ATT&CK: T1055 Process Injection (T1055.002, T1055.004, T1055.012), T1562.001, T1027",
       "MITRE D3FEND: D3-PSA (Process Spawn Analysis), D3-EAL (Executable Allowlisting)",
@@ -207,30 +207,30 @@ if ($drift.Count -gt 0) {
       {
         title: "Remote Allocation and Thread Injection",
         explanation:
-          "Classic injection opens a handle to a target process, allocates memory, writes a payload, and starts a thread inside it. Variants use APCs, thread-context hijacking, or section mapping to avoid the allocate-write-create-thread triad that behavioural rules key on.",
+          "Classic injection opens a handle to the target process, allocates memory there, writes the payload, and starts a thread in it. Variants use APCs, thread-context hijacking, or section mapping to avoid the allocate-write-create-thread triad that behavioural rules key on.",
         keyMechanism:
-          "Execution inherits the target process's identity and token, so a payload running inside a signed system binary is attributed to that binary by process-lineage detection and by most allowlists.",
+          "The payload runs with the target process's identity and token, so a payload inside a signed system binary is attributed to that binary by process-lineage detection and by most allowlists.",
       },
       {
         title: "Hollowing, Doppelganging and Module Stomping",
         explanation:
-          "Process hollowing creates a suspended legitimate process and replaces its image before resuming. Process doppelganging uses transactional NTFS file replacement, and module stomping loads a legitimate DLL then overwrites its mapped section with payload code.",
+          "Process hollowing starts a suspended legitimate process and swaps its image before the first resume. Process doppelganging uses transactional NTFS file replacement, and module stomping loads a legitimate DLL and overwrites its mapped code section with payload code.",
         keyMechanism:
-          "The on-disk image and the loaded image diverge, so a hash check of the executable passes while the running memory contains different code.",
+          "The on-disk image and the loaded image no longer match, so a hash check of the executable passes while memory holds different code.",
       },
       {
         title: "AMSI, ETW and Userland Hook Bypass",
         explanation:
-          "AMSI scans script and in-memory content through a provider loaded into the process, and ETW feeds .NET and PowerShell telemetry to the sensor. Patching the provider entry point, unhooking ntdll by remapping a clean copy, or using direct and indirect syscalls avoids the hooked stub entirely.",
+          "AMSI scans script and in-memory content through a provider loaded into the process, and ETW feeds .NET and PowerShell telemetry to the sensor. An attacker patches the provider entry point, unhooks ntdll by remapping a clean copy, or uses direct and indirect syscalls so the hooked stub never runs.",
         keyMechanism:
-          "All three interception layers are userland, writable by the process they instrument, so bypass is a matter of locating the in-memory patch target rather than defeating a security boundary.",
+          "All three interception layers live in userland and are writable by the process they watch, so a bypass just needs the in-memory patch address. It defeats instrumentation, not a security boundary.",
       },
       {
         title: "Kernel-Level Controls and Memory Telemetry",
         explanation:
-          "HVCI and kernel-mode code integrity block unsigned kernel code and many vulnerable-driver primitives, protected process light shields LSASS, and ETW Threat-Intelligence providers, kernel callbacks, and periodic memory scanning observe behaviour below the userland layer.",
+          "HVCI and kernel-mode code integrity block unsigned kernel code and many vulnerable-driver tricks, protected process light shields LSASS, and ETW Threat-Intelligence providers, kernel callbacks, and periodic memory scanning watch behaviour below userland.",
         keyMechanism:
-          "Kernel callbacks and memory scanning do not depend on the target process's cooperation, so they remain reliable exactly where userland hooks do not.",
+          "Kernel callbacks and memory scanning do not need the target process to cooperate, so they stay reliable exactly where userland hooks fail.",
       },
     ],
     practicalExample: {
@@ -276,7 +276,7 @@ class BypassSurfaceCheck
     }
 }`,
         annotation:
-          "Resolves the AMSI and ETW entry points and reads the in-memory prologue so a defender can see which interception stubs are patched by the sensor and whether a bypass would leave an observable difference from the on-disk image.",
+          "Resolves the AMSI and ETW entry points and reads the in-memory prologue, showing which interception stubs the sensor patched and whether a bypass would leave an observable gap from the on-disk image.",
       },
       hardenedOrDefense: {
         language: "yaml",
@@ -312,53 +312,53 @@ falsepositives:
   - Just-in-time debuggers and accessibility tooling
 level: high`,
         annotation:
-          "Detects the memory operation rather than the API name, using cross-process access with executable rights against high-value targets plus an unbacked call trace, so renaming or unhooking the injection API does not evade it.",
+          "Watches the memory operation, not the API name: it flags cross-process access with executable rights against high-value targets plus an unbacked call trace, so renaming or unhooking the injection API does not avoid it.",
       },
       walkthrough: [
-        "Enable Sysmon with process access, image load, and memory-related events plus ETW Threat-Intelligence providers on a lab VM.",
+        "Enable Sysmon with process-access, image-load, and memory events plus the ETW Threat-Intelligence providers on a lab VM.",
         "Run the harmless entry-point inspection program and confirm the sensor logs the cross-process access and the module load.",
-        "Deploy the Sigma rule and confirm it fires on a lab injection of a benign calculator payload into a target process.",
-        "Enable HVCI and protected process light for LSASS and confirm the same injection path now fails or produces a blocked-operation event.",
+        "Deploy the Sigma rule and confirm it fires when a benign calculator payload is injected into a target process.",
+        "Turn on HVCI and protected process light for LSASS, then repeat the same injection path and confirm it fails or raises a blocked-operation event.",
       ],
     },
     caveats: [
       {
         title: "Userland-Only Sensors Are Structurally Bypassable",
         detail:
-          "An EDR whose entire detection logic lives in userland hooks can be evaded by any operator who remaps a clean ntdll or issues direct syscalls. Treat hook-based alerts as partial coverage and require kernel callbacks, ETW TI, or memory scanning for high-severity claims.",
+          "If an EDR keeps all detection in userland hooks, any operator who remaps a clean ntdll or issues direct syscalls can evade it. Treat hook-based alerts as partial coverage, and demand kernel callbacks, ETW TI, or memory scanning for high-severity claims.",
       },
       {
-        title: "Kernel Driver Blocklists Lag Behind Abuse",
+        title: "Driver Blocklists Lag Behind Abuse",
         detail:
-          "Bring-your-own-vulnerable-driver attacks depend on signed drivers that are already on the blocklist only after disclosure. Enforce the Microsoft vulnerable driver blocklist in update mode, and combine it with WDAC rather than relying on either alone.",
+          "Bring-your-own-vulnerable-driver attacks use signed drivers, and a driver lands on the blocklist only after someone discloses the abuse. Enforce the Microsoft vulnerable driver blocklist in update mode and pair it with WDAC (Windows Defender Application Control) instead of either alone.",
       },
       {
         title: "Memory Scans Produce Benign Detections",
         detail:
-          "Just-in-time compilers, protected browsers, and some accessibility tools legitimately create executable private memory. Scanning without allowlisting known-good producers produces so many findings that the alert stream is retired.",
+          "Just-in-time compilers, protected browsers, and some accessibility tools legitimately create executable private memory. Scanning without an allowlist of known-good producers floods the stream with findings, so teams retire the alert.",
       },
     ],
     edgeCases: [
       {
         title: "Injection Into a Protected Process",
         scenario:
-          "A target runs as a protected process light, so cross-process allocation fails with access denied and the operator pivots to a weaker target such as a browser child process.",
+          "The target runs under protected process light, so cross-process allocation fails with access denied, and the operator moves to a weaker target such as a browser child process.",
         mitigation:
-          "Do not treat the blocked attempt as the only signal: alert on the failed cross-process access itself, since the denial is evidence of an injection attempt.",
+          "Do not treat the blocked attempt as the only signal: alert on the failed cross-process access itself, because the denial is evidence of an injection attempt.",
       },
       {
         title: "ETW Session Tampering Rather Than Provider Patching",
         scenario:
-          "Instead of patching EtwEventWrite, an operator stops or reconfigures the ETW session or removes the provider registration, which silently reduces telemetry without touching code.",
+          "Instead of patching EtwEventWrite, the operator stops or reconfigures the ETW session or removes the provider registration, which silently lowers telemetry without touching any code.",
         mitigation:
           "Monitor ETW session state and provider enablement as configuration, and alert when security-relevant providers are disabled outside a change window.",
       },
       {
         title: "Legitimate Debuggers and Accessibility Tools",
         scenario:
-          "A developer attaches a debugger to a production service, or a screen reader injects into application processes, producing the same access patterns as injection.",
+          "A developer attaches a debugger to a production service, or a screen reader injects into application processes, and the access patterns match an injection.",
         mitigation:
-          "Allowlist by signer and by approved change window rather than suppressing the target process entirely, so real injection into that process is still detectable.",
+          "Allowlist by signer and by approved change window instead of suppressing the target process entirely, so a real injection into that process stays visible.",
       },
     ],
     detection: [
@@ -384,8 +384,8 @@ level: high`,
       tools: ["Sysmon", "Process Hacker", "HollowsHunter", "Moneta", "Sigma"],
       verificationSteps: [
         "Confirm Sysmon Event ID 10 records cross-process access with executable rights during the lab injection.",
-        "Confirm the Sigma rule fires on the injection and stays quiet for a signed debugger attaching to the same process.",
-        "Confirm HVCI blocks an unsigned driver load attempt and produces a code-integrity event.",
+        "Confirm the Sigma rule fires on the injection and stays quiet when a signed debugger attaches to the same process.",
+        "Confirm HVCI blocks an unsigned driver load attempt and raises a code-integrity event.",
         "Confirm protected process light denies access to the protected target and logs the failed access.",
       ],
     },

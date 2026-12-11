@@ -12,9 +12,9 @@ export function LearningMethod() {
       <div className="max-w-[68ch] space-y-2">
         <h2
           id="learning-method-heading"
-          className="display-heading text-3xl text-foreground sm:text-4xl"
+          className="display-heading text-3xl text-cream sm:text-4xl"
         >
-          What every playbook teaches
+          <span className="text-accent">$</span> what every playbook teaches
         </h2>
         <p className="text-sm leading-relaxed font-medium text-pretty text-muted-foreground sm:text-base">
           Each of the {TOTAL_TECHNIQUES} entries uses the same {PLAYBOOK_ANATOMY.length}-part structure, so you always know where to
@@ -43,9 +43,9 @@ export function LearningMethod() {
       </ol>
 
       <div className="card overflow-hidden bg-surface">
-        <div className="border-b border-border-subtle bg-surface-tint px-5 py-3.5">
-          <h3 className="font-mono text-sm font-bold tracking-wide text-foreground uppercase">
-            The study loop
+        <div className="border-b border-border-subtle bg-code px-5 py-3.5">
+          <h3 className="font-mono text-sm font-bold tracking-wide text-accent uppercase">
+            &gt; the study loop
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Reading alone does not build the recall you need during a real review.
@@ -55,14 +55,14 @@ export function LearningMethod() {
           {STUDY_LOOP.map((step, idx) => (
             <li key={step.title} className="flex items-start gap-4 px-5 py-4">
               <span
-                className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-ink-solid font-mono text-xs font-bold text-ink-foreground tabular-nums"
+                className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-[0.25rem] border border-accent/40 bg-accent-soft font-mono text-xs font-bold text-accent tabular-nums"
                 aria-hidden="true"
               >
                 {idx + 1}
               </span>
               <div className="min-w-0 space-y-1">
-                <p className="text-sm font-bold text-foreground">
-                  <span className="font-mono text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                <p className="text-sm font-bold text-cream">
+                  <span className="font-mono text-xs font-bold tracking-wider text-cyan uppercase">
                     {step.label}
                   </span>
                   {" · "}

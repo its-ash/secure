@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Terminal } from "lucide-react";
 
 const FOOTER_LINKS = [
   { href: "/", label: "home" },
@@ -21,16 +21,19 @@ export function SiteFooter({ totalTechniques }: { totalTechniques: number }) {
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div className="space-y-2">
           <div className="flex items-center gap-2.5">
-            <span className="flex size-6 items-center justify-center rounded-lg bg-ink-solid font-mono text-[11px] font-extrabold text-ink-foreground">
-              &gt;_
+            <span className="flex size-6 items-center justify-center rounded-control bg-accent font-mono text-[11px] font-extrabold text-accent-foreground">
+              <Terminal className="size-3" aria-hidden="true" />
             </span>
-            <span className="font-mono text-sm font-bold tracking-tight text-foreground">
-              sec<span className="text-muted-foreground">://</span>
+            <span className="font-mono text-sm font-bold tracking-tight text-cream">
+              sec<span className="text-accent">://</span>
             </span>
             <span className="badge badge-neutral tabular-nums">{totalTechniques} playbooks</span>
           </div>
           <p className="font-mono text-xs text-muted-foreground">
-            OWASP 2025-2026 · MITRE ATT&amp;CK · D3FEND · ATLAS · NIST · CISA baselines.
+            <span className="text-defensive">owasp</span> 2025-2026 ·{" "}
+            <span className="text-cyan">mitre</span> att&amp;ck · d3fend ·{" "}
+            <span className="text-magenta">atlas</span> ·{" "}
+            <span className="text-warn">nist</span> · cisa baselines
           </p>
         </div>
 
@@ -40,7 +43,7 @@ export function SiteFooter({ totalTechniques }: { totalTechniques: number }) {
               <Link
                 key={link.href}
                 href={link.href}
-                className="text-muted-foreground transition-colors hover:text-foreground"
+                className="text-muted-foreground transition-colors hover:text-cream"
               >
                 {link.label}
               </Link>

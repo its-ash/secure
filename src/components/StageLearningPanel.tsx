@@ -7,24 +7,24 @@ import { ProseText } from "@/components/ProseText";
 const COLUMNS = [
   {
     key: "implement" as const,
-    title: "How to implement it",
+    title: "implement",
     blurb: "Concrete engineering moves, in the order you would actually make them.",
     icon: Wrench,
-    tone: "bg-surface-tint text-defensive",
+    tone: "border-b border-l-2 border-l-defensive text-defensive",
   },
   {
     key: "prevent" as const,
-    title: "How to prevent it",
+    title: "prevent",
     blurb: "The structural change that removes the whole class of weakness.",
     icon: Ban,
-    tone: "bg-surface-tint text-offensive",
+    tone: "border-b border-l-2 border-l-offensive text-offensive",
   },
   {
     key: "detect" as const,
-    title: "How to catch it",
+    title: "detect",
     blurb: "Telemetry that shows the behaviour, so a rule can be written today.",
     icon: Radar,
-    tone: "bg-surface-tint text-both",
+    tone: "border-b border-l-2 border-l-both text-both",
   },
 ];
 
@@ -42,9 +42,9 @@ export function StageLearningPanel({ stageId }: { stageId: number }) {
       <div className="max-w-[68ch] space-y-2">
         <h2
           id="stage-guide-heading"
-          className="display-heading text-3xl text-foreground sm:text-4xl"
+          className="display-heading text-3xl text-cream sm:text-4xl"
         >
-          Study guide
+          <span className="text-accent">$</span> study guide
         </h2>
         <p className="text-sm leading-relaxed font-medium text-pretty text-muted-foreground sm:text-base">
           <ProseText text={guide.threatInOneLine} />
@@ -61,7 +61,7 @@ export function StageLearningPanel({ stageId }: { stageId: number }) {
               >
                 <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <div>
-                  <h3 className="font-display text-sm font-extrabold tracking-wide uppercase">
+                  <h3 className="font-display text-sm font-bold tracking-wide uppercase">
                     {column.title}
                   </h3>
                   <p className="text-xs font-medium opacity-85">{column.blurb}</p>
@@ -69,7 +69,7 @@ export function StageLearningPanel({ stageId }: { stageId: number }) {
               </div>
               <ul className="flex-1 divide-y divide-border-subtle">
                 {guide[column.key].map((item) => (
-                  <li key={item} className="px-4 py-3 text-sm leading-relaxed text-foreground">
+                  <li key={item} className="px-4 py-3 text-sm leading-relaxed text-cream">
                     <ProseText text={item} />
                   </li>
                 ))}
@@ -79,9 +79,9 @@ export function StageLearningPanel({ stageId }: { stageId: number }) {
         })}
       </div>
 
-      <div className="card bg-surface-muted/75 p-5 text-foreground">
-        <span className="badge tone-warn">Common misconception</span>
-        <p className="mt-2 font-display text-lg font-bold">{guide.misconception.title}</p>
+      <div className="rounded-card border border-warn/30 border-l-2 border-l-warn bg-warn-soft/40 p-5">
+        <span className="badge tone-warn">common misconception</span>
+        <p className="mt-2 display-heading text-lg text-cream">{guide.misconception.title}</p>
         <p className="mt-1.5 max-w-[68ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
           <ProseText text={guide.misconception.detail} />
         </p>
@@ -89,7 +89,7 @@ export function StageLearningPanel({ stageId }: { stageId: number }) {
 
       {cases.length > 0 && (
         <div className="space-y-3">
-          <h3 className="display-heading text-2xl text-foreground">Real-world cases</h3>
+          <h3 className="display-heading text-2xl text-cream">real-world cases</h3>
           <p className="max-w-[68ch] text-sm leading-relaxed text-muted-foreground">
             Public incidents where this stage decided the outcome. Read the root cause first, then
             the playbook that would have changed it.

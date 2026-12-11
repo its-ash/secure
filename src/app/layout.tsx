@@ -31,13 +31,13 @@ const sourceSerif = Source_Serif_4({
 
 export const metadata: Metadata = {
   title: {
-    default: `sec:// — SecMastery ${TOTAL_TECHNIQUES} Cybersecurity Curriculum`,
+    default: `sec:// SecMastery ${TOTAL_TECHNIQUES} Cybersecurity Curriculum`,
     template: `%s | sec://`,
   },
   description: `Zero-to-hero ${TOTAL_STAGES}-stage, ${TOTAL_TECHNIQUES}-technique cybersecurity curriculum covering web/API security, binary defenses, AD/Zero Trust, cloud/K8s, supply chain, PQC, DFIR, and AI/MCP defense.`,
 };
 
-const INIT_PREFS_SCRIPT = `(function(){try{var m=document.querySelector('meta[name="color-scheme"]');var s=localStorage.getItem("color-scheme");if(m&&(s==="light"||s==="dark")){m.content=s;}var r=localStorage.getItem("sec-reader-prefs-v1");if(r){var p=JSON.parse(r);var d=document.documentElement.dataset;if(p&&(p.scale==="compact"||p.scale==="comfortable"||p.scale==="large")){d.readerScale=p.scale;}if(p&&p.font==="serif"){d.readerFont="serif";}if(p&&p.measure==="comfortable"){d.readerMeasure="comfortable";}}}catch(e){}})();`;
+const INIT_PREFS_SCRIPT = `(function(){try{var r=localStorage.getItem("sec-reader-prefs-v1");if(r){var p=JSON.parse(r);var d=document.documentElement.dataset;if(p&&(p.scale==="compact"||p.scale==="comfortable"||p.scale==="large")){d.readerScale=p.scale;}if(p&&p.font==="serif"){d.readerFont="serif";}if(p&&p.measure==="comfortable"){d.readerMeasure="comfortable";}}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -49,18 +49,20 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-theme="terminal"
       className={`${jetbrainsMono.variable} ${dmSans.variable} ${sourceSerif.variable}`}
       suppressHydrationWarning
     >
       <head>
         <meta name="color-scheme" content="dark" suppressHydrationWarning />
-        <meta name="theme-color" content="#0a0a0a" />
+        <meta name="theme-color" content="#000000" />
         <script dangerouslySetInnerHTML={{ __html: INIT_PREFS_SCRIPT }} />
       </head>
       <body className="flex min-h-dvh flex-col bg-canvas font-sans text-foreground antialiased">
+        <div className="crt-scanlines" aria-hidden="true" />
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:border focus:border-border-strong focus:bg-ink-solid focus:px-4 focus:py-2 focus:font-mono focus:text-sm focus:font-semibold focus:text-ink-foreground"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-control focus:border focus:border-accent focus:bg-canvas focus:px-4 focus:py-2 focus:font-mono focus:text-sm focus:font-semibold focus:text-accent"
         >
           Skip to main content
         </a>

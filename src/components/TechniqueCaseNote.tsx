@@ -14,15 +14,15 @@ export function TechniqueCaseNote({ techniqueId }: { techniqueId: number }) {
   return (
     <aside
       aria-labelledby="case-note-heading"
-      className="rounded-2xl border border-border-subtle bg-surface px-5 py-5"
+      className="rounded-card border border-border-subtle bg-surface px-5 py-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-        <h3
-          id="case-note-heading"
-          className="text-xs font-bold tracking-wider text-muted-foreground uppercase"
-        >
-          Real-world incident
-        </h3>
+      <h3
+            id="case-note-heading"
+            className="font-mono text-xs font-bold tracking-wider text-accent uppercase"
+          >
+        real-world incident
+      </h3>
         <Link
           href="/cases/"
           className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
@@ -36,7 +36,7 @@ export function TechniqueCaseNote({ techniqueId }: { techniqueId: number }) {
           const stage = getStageById(incident.stageId);
           return (
             <li key={incident.id} className="space-y-1.5">
-              <p className="font-display text-base font-bold text-foreground">
+              <p className="display-heading font-display text-base font-bold text-cream">
                 {incident.title}{" "}
                 <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
                   ({incident.year})

@@ -46,7 +46,7 @@ export function ReaderToolbar() {
         id={POPOVER_ID}
         popover="auto"
         aria-label="Reading settings"
-        className="popover-panel reader-settings-popover w-72 rounded-2xl border border-border-strong bg-surface-elevated p-4 text-foreground shadow-[var(--shadow-elevated)]"
+        className="popover-panel reader-settings-popover w-72 rounded-card border border-border-strong bg-surface-elevated p-4 text-cream shadow-[var(--shadow-elevated)]"
       >
         <div className="space-y-4">
           <fieldset className="space-y-2">
@@ -108,7 +108,7 @@ export function ReaderToolbar() {
               role="switch"
               checked={prefs.wrapCode}
               onChange={toggleWrapCode}
-              className="size-4 accent-foreground"
+              className="size-4 accent-accent"
             />
           </label>
         </div>

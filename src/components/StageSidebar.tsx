@@ -68,7 +68,7 @@ export function StageSidebar({
 
   return (
     <>
-      <details className="edge-accordion group overflow-hidden rounded-2xl border border-border-subtle bg-surface lg:hidden">
+      <details className="edge-accordion group overflow-hidden rounded-card border border-border-subtle bg-surface lg:hidden">
         <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm select-none">
           <span className="min-w-0 truncate">
             <span className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">

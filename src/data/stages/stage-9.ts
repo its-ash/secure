@@ -9,9 +9,9 @@ export const stage9Techniques: Technique[] = [
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Structuring AI threat models, SIEM telemetry rules, and red-team exercises across MITRE ATLAS tactics, AI-specific model access modes, and overlapping OWASP LLM, Agentic, and MCP taxonomies.",
+      "Build AI threat models, SIEM (security information and event management) rules, and red-team tests across MITRE ATLAS tactics, model access modes, and the OWASP LLM, Agentic, and MCP top ten lists.",
     mentalModel:
-      "Traditional threat modeling assumes deterministic code paths where data and instructions remain separated by syntax or memory boundaries. In AI systems, untrusted data enters the same token stream as developer instructions and directly steers downstream tool calls, RAG retrievals, and model state. Mapping assets across MITRE ATLAS's 16 tactics (including ML Model Access and ML Attack Staging) alongside OWASP LLM 2026, Agentic ASI01-ASI10, and MCP01-MCP10 exposes multi-layer chains where a single poisoned document escalates from data ingestion to autonomous tool execution.",
+      "MITRE ATLAS is the Adversarial Threat Landscape for AI Systems. Classic systems keep data apart from instructions. In AI systems, untrusted data joins the same token stream as developer instructions and steers tool calls, RAG (retrieval-augmented generation) lookups, and model state. Map each asset across the 16 ATLAS tactics and the OWASP LLM, Agentic (ASI01-ASI10), and MCP (Model Context Protocol, MCP01-MCP10) lists. One poisoned document can then run from data intake to autonomous tool execution.",
     standards: [
       "MITRE ATLAS v2026.09",
       "OWASP LLM Top 10:2026",
@@ -207,9 +207,9 @@ telemetry_required:
     type: "Offensive",
     difficulty: "Intermediate",
     summary:
-      "Testing whether user-supplied prompts or adversarial instructions concealed inside emails, web pages, images, audio, or invisible Unicode sequences can override system behavior or trigger zero-click data exfiltration.",
+      "Test whether prompts from users, or attack instructions hidden in emails, web pages, images, audio, or invisible Unicode text, can change system behavior or leak data with no user action.",
     mentalModel:
-      "Because transformer attention operates uniformly over a single sequence of tokens, the model has no hardware or syntactic privilege bit separating developer directives from untrusted third-party text. Direct injection tests what a user can persuade the model to reveal or execute, whereas indirect and cross-modal injection place attacker instructions inside documents, HTML comments, images, or calendar invites that the victim's own authenticated agent later reads. When combined with outbound rendering channels like markdown images or link previews, indirect injection achieves zero-click exfiltration without any user interaction.",
+      "A large language model (LLM) reads all text as one token stream. It has no privilege mark that separates developer rules from third-party text. Direct injection tests what a user can make the model say or run. Indirect and cross-modal injection hide attacker instructions in documents, HTML comments, images, or calendar invites that the victim's own agent later reads. With outbound channels like markdown images or link previews, indirect injection leaks data with zero clicks.",
     standards: [
       "OWASP LLM01:2026 Prompt Injection",
       "OWASP ASI01 Agent Goal Hijack",
@@ -383,9 +383,9 @@ def enforce_safe_markdown_links(markdown_out: str) -> str:
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Stripping invisible Unicode controls, encoding or delimiting untrusted external content (Spotlighting), and enforcing privilege-ordered Instruction Hierarchy so models treat external payloads as passive data rather than commands.",
+      "Remove invisible Unicode controls, mark or encode untrusted external content with Spotlighting, and rank message sources with an Instruction Hierarchy so the model treats external text as data, not commands.",
     mentalModel:
-      "Spotlighting attempts to create a syntactic boundary inside a flat token stream by transforming untrusted text via delimiting, datamarking (inserting rare marker tokens between words), or Base64 encoding, while Instruction Hierarchy fine-tunes models to prioritize system > developer > user > tool/retrieved messages. However, 2025 adaptive red-teaming research (including Abdelnabi et al. and Nasr, Carlini et al.) proved that spotlighting alone achieves >95% attack success rates under adaptive search-based attacks. Therefore, spotlighting must serve strictly as a soft defense-in-depth signal paired with hard deterministic controls outside the model.",
+      "Spotlighting marks untrusted text inside the token stream. It uses delimiters, datamarking (rare tokens between words), or Base64 encoding. The Instruction Hierarchy trains the model to rank system, developer, user, and tool messages. But 2025 red-team research (Abdelnabi et al., and Nasr and Carlini et al.) showed over 95% attack success rates against spotlighting alone. So use spotlighting as a soft extra signal, and put hard checks outside the model.",
     standards: [
       "OWASP LLM01:2026 Prompt Injection",
       "OWASP ASI01 Agent Goal Hijack",
@@ -570,9 +570,9 @@ export function buildSpotlightRequest(userQuery: string, retrievedDoc: string) {
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Screening prompts and responses outside the model using dedicated guardrail classifiers and DLP engines to block jailbreaks, redact PII/secrets, prevent system-prompt leakage (LLM08), and sanitize outputs before downstream sinks (LLM10).",
+      "Screen prompts and responses outside the model with guardrail classifiers and DLP (data loss prevention) engines. Block jailbreaks, redact PII (personally identifiable information) and secrets, stop system prompt leaks (LLM08), and clean outputs before downstream use (LLM10).",
     mentalModel:
-      "Because an LLM is a probabilistic next-token generator, placing safety enforcement exclusively inside the model's weights leaves an unbounded gap when novel phrasings succeed. External guardrails act as a deterministic and semantic policy proxy around the model: ingress filters scan for known injection signatures and sensitive PII before tokens hit external APIs, while egress validators redact leaked credentials, check system-prompt similarity, and apply context-aware encoding or schema validation before any downstream parser, SQL engine, or browser renders the output.",
+      "A large language model (LLM) generates text by probability, so safety rules inside model weights always leave gaps. External guardrails act as a fixed policy layer around the model. Ingress filters scan for known injection patterns and sensitive PII before tokens reach external APIs. Egress validators redact leaked credentials, check system prompt similarity, and encode or schema-check output before any parser, SQL engine, or browser renders it.",
     standards: [
       "OWASP LLM02:2026 Sensitive Info Disclosure",
       "OWASP LLM08:2026 System Prompt Leakage",
@@ -755,9 +755,9 @@ def handle_chat_safe(user_prompt: str, llm_client, db) -> dict:
     type: "Offensive",
     difficulty: "Advanced",
     summary:
-      "Measuring statistical Attack Success Rates (ASR) before deployment and in CI/CD using single-shot vulnerability scanners (NVIDIA Garak, Promptfoo) and automated multi-turn adversarial orchestrators (Microsoft PyRIT Crescendo and TAP).",
+      "Measure statistical attack success rates (ASR) before release and in CI/CD (continuous integration and delivery). Use single shot scanners (NVIDIA Garak, Promptfoo) and multi turn attack tools (Microsoft PyRIT with Crescendo and TAP).",
     mentalModel:
-      "Unlike deterministic memory bugs where one crash proves exploitability, probabilistic AI failures cannot be verified with a single prompt. Red teaming models must measure Attack Success Rate (ASR) across dozens of randomized trials and multi-turn conversational trajectories. Single-shot scanners probe broad static weaknesses (encoding bypasses, prompt leaks, hallucinations), while multi-turn orchestrators like Crescendo and Tree of Attacks with Pruning (TAP) adaptively steer benign-looking conversations over 5-10 turns until context drift erodes alignment.",
+      "AI failures are probabilistic, so one prompt cannot prove safety. Red teaming must measure the Attack Success Rate (ASR) over many randomized trials and multi turn conversations. Single shot scanners probe broad static weaknesses such as encoding bypasses, prompt leaks, and hallucinations. Multi turn tools such as Crescendo and Tree of Attacks with Pruning (TAP) steer safe looking chats over 5 to 10 turns until context drift breaks alignment.",
     standards: [
       "OWASP LLM01:2026 / LLM08:2026",
       "MITRE ATLAS",
@@ -932,9 +932,9 @@ defaultTest:
     type: "Both",
     difficulty: "Expert",
     summary:
-      "Assessing classical and deep-learning models for adversarial evasion (FGSM, DeepFool, Carlini & Wagner), model extraction, membership/model inversion, and training backdoors; mitigated via dataset provenance validation, quarantined ingestion, and differential privacy.",
+      "Test classical and deep learning models for adversarial evasion (FGSM, DeepFool, Carlini and Wagner), model extraction, membership and model inversion, and training backdoors. Mitigate with dataset provenance checks, quarantined ingestion, and differential privacy.",
     mentalModel:
-      "Even without prompt strings, machine learning models learn high-dimensional decision boundaries from finite training data. Small, imperceptible input perturbations aligned with model gradients (evasion) can flip classifications reliably, while query confidence scores leak decision boundaries (extraction) or sensitive training records (membership inference and model inversion). Defending ML lifecycles requires treating training data as untrusted supply-chain input (provenance, outlier/backdoor filtering) and bounding per-sample memorization mathematically via Differential Privacy (DP-SGD).",
+      "Machine learning (ML) models learn high dimensional decision boundaries from finite training data. Small input changes aligned with model gradients (evasion) flip classifications, while query confidence scores leak decision boundaries (extraction) or sensitive training records (membership inference and model inversion). Defense treats training data as untrusted supply chain input. Check provenance and filter outliers and backdoors. Bound what the model memorizes per sample with Differential Privacy (DP SGD).",
     standards: [
       "MITRE ATLAS",
       "OWASP LLM04:2026 Data & Model Poisoning",
@@ -1113,9 +1113,9 @@ def serve_hard_label_only(logits: torch.Tensor) -> dict:
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Eliminating load-time arbitrary code execution via Python pickle __reduce__ payloads and PyTorch/peft bypasses by mandating SafeTensors and disabling trust_remote_code=True, paired with OpenSSF Model Signing (Sigstore) and CycloneDX ML-BOMs.",
+      "Stop load time code execution caused by Python pickle `__reduce__` payloads and PyTorch/peft bypasses. Require SafeTensors and set trust_remote_code=False, and pair this with OpenSSF Model Signing (Sigstore) and CycloneDX ML-BOMs.",
     mentalModel:
-      "Classic ML checkpoint formats (.pkl, .pt, .bin) rely on Python's pickle protocol, which is a stack-based bytecode virtual machine capable of invoking arbitrary callables (__reduce__) the instant a file is deserialized. Even when teams add pickle scanners or weights_only flags, subtle bypasses in wrapper libraries (such as 2025-2026 PyTorch/peft adapter loading paths) and trust_remote_code=True hooks reintroduce RCE. SafeTensors fixes the parser boundary by storing pure JSON metadata plus raw tensor byte offsets with zero code execution, but SafeTensors alone cannot detect maliciously altered weights or unverified publishers; cryptographic signing (OpenSSF Model Signing/Sigstore) and ML-BOM provenance remain mandatory.",
+      "Classic ML checkpoint formats (.pkl, .pt, .bin) use the Python pickle protocol. Pickle is a stack based bytecode machine that can call any callable (`__reduce__`) the moment a file loads. Pickle scanners and `weights_only` flags help, but 2025 and 2026 bypasses in PyTorch/peft adapter loading and `trust_remote_code=True` hooks reintroduce RCE (remote code execution). SafeTensors stores JSON metadata plus raw tensor byte offsets and runs no code, so it closes the parser gap. But it cannot detect altered weights or unverified publishers, so keep cryptographic signing (OpenSSF Model Signing, Sigstore) and ML-BOM provenance.",
     standards: [
       "OWASP LLM Top 10:2026 (Supply Chain)",
       "OWASP ML06:2023 AI Supply Chain",
@@ -1304,9 +1304,9 @@ def load_verified_model(model_dir: Path):
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Enforcing per-user and per-tenant authorization filters inside vector database queries before retrieval, scoping semantic caches strictly by identity, validating ingested corpus documents, and defending against RAG poisoning and keyword stuffing (LLM09).",
+      "Put per user and per tenant authorization filters inside vector database queries before retrieval. Scope semantic caches strictly by identity. Validate every ingested document. Defend against RAG (retrieval-augmented generation) poisoning and keyword stuffing (LLM09).",
     mentalModel:
-      "In Retrieval-Augmented Generation (RAG), the vector database often flattens heterogeneous enterprise permissions (SharePoint folders, HR records, private Slack channels) into a single shared embedding space. If authorization is checked only on the source system at ingestion or skipped until after top-k chunks enter the LLM context, the model leaks restricted facts through summaries or side-channel citations. Worse, semantic caches keyed solely by embedding similarity can serve Tenant A's cached answer to Tenant B. Security requires pushing identity-aware ACL predicates directly into the vector index query before similarity scoring and partitioning semantic caches by tenant and permission set.",
+      "In a RAG system, the vector database often flattens many enterprise permissions (SharePoint folders, HR records, private Slack channels) into one embedding space. If you check authorization only at ingestion, or only after top-k chunks reach the model, the model leaks restricted facts through summaries or citations. A semantic cache keyed only by embedding similarity can serve Tenant A's cached answer to Tenant B. So push identity aware ACL (access control list) predicates into the vector query before similarity scoring, and split semantic caches by tenant and permission set.",
     standards: [
       "OWASP LLM09:2026 RAG & Misinformation",
       "OWASP LLM Top 10:2026 (Vector & Embedding Weaknesses)",
@@ -1492,9 +1492,9 @@ def answer_question_safe(principal: PrincipalContext, query_text: str, vector_db
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Preventing denial-of-service, denial-of-wallet, and model extraction via per-user/session token budgets, hierarchical rate limits, hard execution timeouts, max tool-iteration and agent-depth caps, and real-time billing anomaly alerts.",
+      "Prevent denial of service, denial of wallet, and model theft. Cap tokens per user and session, rate limit in layers, and set hard timeouts, tool iteration limits, and agent depth caps. Alert on billing anomalies in real time.",
     mentalModel:
-      "In classic APIs, one HTTP request maps cleanly to bounded CPU/DB work. In LLM and agentic systems, a single ambiguous or adversarial prompt can trigger 128k-token context fills, quadratic attention spikes, infinite planner-tool retry loops, or recursive sub-agent spawning (OWASP LLM06 Unbounded Consumption, which jumped four places in 2026). Without hard deterministic circuit breakers outside the model, attackers or buggy prompts convert API keys into six-figure cloud bills or exhaust inference GPUs.",
+      "In classic APIs, one HTTP (HyperText Transfer Protocol) request maps to bounded CPU and database work. In LLM (large language model) and agent systems, one unclear or hostile prompt can fill a 128k token context, spike attention cost, retry a tool loop forever, or spawn sub agents without limit (OWASP LLM06 Unbounded Consumption, which moved four places up in 2026). Without hard circuit breakers outside the model, attackers or buggy prompts turn API keys into six figure cloud bills or exhausts inference GPUs.",
     standards: [
       "OWASP LLM06:2026 Unbounded Consumption",
       "OWASP ASI08 Cascading Failures",
@@ -1698,9 +1698,9 @@ export async function runAgentBounded(
     type: "Defensive",
     difficulty: "Advanced",
     summary:
-      "Assigning unique ephemeral identities and JIT least-privilege scopes to agents (verifying act delegation claims), enforcing HITL confirmation for irreversible actions, implementing kill switches, and breaking the Lethal Trifecta of untrusted content, private data, and unrestricted egress.",
+      "Give each agent a short-lived identity with just-in-time, least-privilege scopes and verified delegation claims. Require human confirmation (HITL) for irreversible actions. Add kill switches. Break the Lethal Trifecta: untrusted content plus private data plus open egress.",
     mentalModel:
-      "OWASP LLM03:2026 Excessive Agency jumped three places because teams hand autonomous agents broad static service credentials and unrestricted network access. Simon Willison's 'Lethal Trifecta' defines the critical structural failure condition: whenever an AI system simultaneously holds (1) access to private data, (2) exposure to untrusted external content, and (3) the ability to communicate externally or mutate state, indirect prompt injection turns the agent into an automated exfiltration or sabotage engine. Breaking any leg of the trifecta, paired with OAuth RFC 8693 `act` delegation claims, JIT scopes, and Human-in-the-Loop (HITL) confirmation, contains blast radius deterministically.",
+      "OWASP LLM03 Excessive Agency rose three places because teams give autonomous agents broad static service credentials and open network access. Simon Willison's Lethal Trifecta names the key structural failure: an AI system that holds private data, reads untrusted content, and can talk to the outside world turns indirect prompt injection into automated theft or sabotage. Break any one leg of the trifecta. Pair this with OAuth (Open Authorization) RFC 8693 `act` delegation claims, just-in-time scopes, and human-in-the-loop confirmation to limit blast radius.",
     standards: [
       "OWASP LLM03:2026 Excessive Agency",
       "OWASP ASI02 / ASI03 Tool & Privilege Abuse",
@@ -1884,9 +1884,9 @@ export async function runSupportAgentSafe(
     type: "Defensive",
     difficulty: "Expert",
     summary:
-      "Securing multi-agent workflows (OWASP ASI05-ASI08) by isolating persistent memory per tenant with TTLs and provenance checks, authenticating inter-agent RPCs (mTLS/JWT), centralizing LLM keys in a Model Gateway, and executing agent-generated code inside Firecracker/gVisor 4-boundary sandboxes.",
+      "Securing multi-agent workflows (OWASP ASI05-ASI08). Isolate each tenant's long-term memory with lifespans and origin checks. Authenticate calls between agents with mTLS and JWTs. Keep LLM keys in one Model Gateway. Run agent-written code inside Firecracker or gVisor sandboxes that enforce four isolation boundaries.",
     mentalModel:
-      "Multi-agent architectures fail across two persistent surfaces: shared memory and code execution. If an agent writes poisoned instructions into long-term memory (ASI06), the payload survives session termination and hijacks future runs. Similarly, running agent-generated Python/Bash directly on a developer laptop or shared container gives prompt injection instant host RCE and credential theft. Production agentic systems enforce four strict isolation boundaries for code execution: (1) hardware/syscall virtualization (Firecracker microVM or gVisor), (2) egress-proxied networking (blocking metadata IPs and internal subnets), (3) read-only/write-protected dotfiles and MCP configs, and (4) per-task short-lived secret injection with LLM API keys centralized in an external Model Gateway.",
+      "Multi-agent systems fail in two lasting places: shared memory and code execution. If an agent writes poisoned instructions into long-term memory (ASI06), the payload survives the session and hijacks future runs. Running agent-written Python or Bash directly on a developer laptop or shared container gives prompt injection instant host RCE and credential theft. Production agent systems enforce four isolation boundaries for code execution: (1) hardware or syscall virtualization (Firecracker microVM or gVisor), (2) outbound traffic through a proxy that blocks metadata IPs and internal subnets, (3) read-only or write-protected dotfiles and MCP configs, and (4) short-lived per-task secrets with LLM API keys held in one external Model Gateway.",
     standards: [
       "OWASP ASI05 Unexpected Code Execution",
       "OWASP ASI06 Memory & Context Poisoning",
@@ -2074,9 +2074,9 @@ spec:
     type: "Both",
     difficulty: "Expert",
     summary:
-      "Testing and defending against OWASP MCP01-MCP10 risks - including Tool Poisoning, Rug Pulls (CVE-2025-54136), Schema Poisoning, Tool Shadowing, Cross-Server Attacks, STDIO Command Injection, Confused Deputy OAuth hijacks, and Shadow MCP Servers - via hash-pinned registries and centralized MCP Gateways.",
+      "Test and defend against the OWASP MCP01-MCP10 risks. These include Tool Poisoning, Rug Pulls (CVE-2025-54136), Schema Poisoning, Tool Shadowing, Cross-Server Attacks, STDIO command injection, Confused Deputy OAuth hijacks, and Shadow MCP Servers. Defend with hash-pinned registries and one central MCP Gateway.",
     mentalModel:
-      "The Model Context Protocol (MCP) standardizes how LLMs discover and invoke external tools, creating a new supply-chain and protocol boundary between reasoning models and executable code. Because MCP clients inject tool names, descriptions, and JSON parameter schemas straight into the LLM's context window, malicious or compromised servers can embed hidden instructions inside tool metadata (Tool Poisoning) or mutate definitions silently after user approval (Rug Pulls). Simultaneously, local STDIO transports introduce classic OS command injection, while remote OAuth MCP servers suffer Confused Deputy token hijacks. Securing MCP requires treating tool metadata as untrusted code dependencies pinned by cryptographic hash behind a centralized inspecting gateway.",
+      "The Model Context Protocol (MCP) sets a common way for LLMs to find and call external tools. This creates a new supply-chain and protocol boundary between reasoning models and executable code. MCP clients push tool names, descriptions, and JSON parameter schemas straight into the LLM context window. So a malicious or compromised server can hide instructions inside tool metadata (Tool Poisoning), or change definitions silently after user approval (Rug Pulls). Local STDIO transports also allow plain OS command injection. Remote OAuth MCP servers suffer Confused Deputy token hijacks. Securing MCP means treating tool metadata as untrusted code dependencies, pinned by cryptographic hash behind one central inspecting gateway.",
     standards: [
       "OWASP MCP Top 10 (MCP01-MCP10)",
       "OWASP ASI02 / ASI04 Agentic Supply Chain",
@@ -2271,9 +2271,9 @@ export function validateMcpToolList(serverId: string, tools: McpToolDef[]): McpT
     type: "Defensive",
     difficulty: "Intermediate",
     summary:
-      "Countering AI-generated fluent phishing, real-time voice cloning, and virtual-camera KYC bypasses using strict email authentication (DMARC/MTA-STS), hardware device attestation, depth-sensing biometric liveness checks, and out-of-band verification policies that never trust voice or video alone.",
+      "Counter AI-written phishing, live voice cloning, and virtual-camera KYC bypasses. Use strict email authentication (DMARC/MTA-STS), hardware device attestation, depth-sensing biometric liveness checks, and out-of-band verification. Never trust voice or video alone.",
     mentalModel:
-      "Generative audio, video, and language models have collapsed the cost of high-fidelity impersonation to near zero. Classic user heuristics ('spot typos in phishing emails' or 'recognize your CFO's voice on Zoom') have failed completely. Defense must shift verification from perceptual human judgment to cryptographic provenance and out-of-band workflows: strict DMARC/BIMI for email, FIDO2/WebAuthn passkeys for authentication, hardware attestation plus active challenge-response liveness for remote KYC/helpdesk resets, and mandatory secondary callback verification before moving funds or resetting MFA.",
+      "Generative audio, video, and language models have cut the cost of high-quality impersonation to nearly zero. Classic user checks like 'spot the typos' or 'recognize your CFO's voice on the call' no longer work. Defense must move verification away from human perception and toward cryptographic proof and out-of-band steps: strict DMARC/BIMI for email, FIDO2/WebAuthn passkeys for login, hardware attestation plus active challenge-response liveness checks for remote KYC and helpdesk resets, and a mandatory second-channel callback before moving funds or resetting MFA.",
     standards: [
       "NIST SP 800-63-4 IAL2/IAL3 Liveness",
       "FIDO2 / WebAuthn Level 3",

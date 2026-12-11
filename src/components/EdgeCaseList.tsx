@@ -24,8 +24,8 @@ export function EdgeCaseList({ edgeCases }: { edgeCases: EdgeCase[] }) {
       className="scroll-mt-24 space-y-5 border-t border-border-subtle pt-10 outline-none"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">
-          Edge cases &amp; bypasses
+        <h2 className="font-display text-2xl font-bold tracking-tight text-cream">
+          <span className="text-orange">&gt;</span> edge cases &amp; bypasses
         </h2>
         <button type="button" onClick={toggleAll} className="btn btn-ghost btn-sm">
           {allExpanded ? "Collapse all" : "Expand all"}
@@ -34,13 +34,13 @@ export function EdgeCaseList({ edgeCases }: { edgeCases: EdgeCase[] }) {
 
       <div
         ref={containerRef}
-        className="divide-y divide-border-subtle overflow-hidden rounded-2xl border border-border-subtle bg-surface"
+        className="divide-y divide-border-subtle overflow-hidden rounded-card border border-border-subtle bg-surface"
       >
         {edgeCases.map((edge, idx) => (
           <details key={edge.title} open={idx === 0} className="edge-accordion group">
             <summary className="flex min-h-13 cursor-pointer items-center justify-between gap-4 px-5 py-3.5 text-[15px] font-semibold text-foreground select-none transition-colors hover:bg-surface-muted/40">
               <span className="flex items-baseline gap-3 leading-snug">
-                <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
+                <span className="font-mono text-xs font-medium text-accent tabular-nums">
                   {String(idx + 1).padStart(2, "0")}
                 </span>
                 <span>{edge.title}</span>
@@ -50,20 +50,20 @@ export function EdgeCaseList({ edgeCases }: { edgeCases: EdgeCase[] }) {
                 aria-hidden="true"
               />
             </summary>
-            <div className="space-y-4 border-t border-border-subtle bg-canvas/50 px-5 pt-4 pb-6 sm:pl-12">
+            <div className="space-y-4 border-t border-border-subtle bg-canvas/60 px-5 pt-4 pb-6 sm:pl-12">
               <div className="space-y-1">
-                <p className="text-xs font-semibold tracking-wide text-offensive uppercase">
-                  Scenario
+                <p className="font-mono text-xs font-semibold tracking-wide text-offensive uppercase">
+                  <span aria-hidden="true">! </span>scenario
                 </p>
-                <p className="reader-prose text-foreground">
+                <p className="reader-prose text-cream">
                   <ProseText text={edge.scenario} />
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="text-xs font-semibold tracking-wide text-defensive uppercase">
-                  Mitigation
+                <p className="font-mono text-xs font-semibold tracking-wide text-defensive uppercase">
+                  <span aria-hidden="true">+ </span>mitigation
                 </p>
-                <p className="reader-prose text-foreground">
+                <p className="reader-prose text-cream">
                   <ProseText text={edge.mitigation} />
                 </p>
               </div>

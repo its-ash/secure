@@ -30,8 +30,9 @@ export default function RoadmapPage() {
               {ROADMAP_PHASE_COUNT} phases · {ROADMAP_TOTAL_MONTHS} months · Free labs
             </span>
           </div>
-          <h1 className="editorial-caps text-4xl text-foreground sm:text-5xl">
-            {ROADMAP_TOTAL_MONTHS} months, {ROADMAP_PHASE_COUNT} phases
+          <h1 className="editorial-caps text-4xl text-cream sm:text-5xl">
+            {ROADMAP_TOTAL_MONTHS} <span className="glow-green text-accent">months</span>,{" "}
+            {ROADMAP_PHASE_COUNT} phases
           </h1>
           <p className="max-w-[60ch] text-base leading-relaxed text-pretty text-muted-foreground">
             Do not try to learn all {TOTAL_TECHNIQUES} techniques at once. Sequence practice like CIS
@@ -65,8 +66,8 @@ export default function RoadmapPage() {
                         style={{ backgroundColor: dotColor }}
                         aria-hidden="true"
                       />
-                      <span className="rounded-lg bg-ink-solid px-2.5 py-0.5 font-mono text-xs font-bold text-ink-foreground uppercase tabular-nums">
-                        Phase {idx + 1}
+                      <span className="rounded-[0.25rem] bg-accent px-2.5 py-0.5 font-mono text-xs font-bold text-accent-foreground uppercase tabular-nums">
+                        phase {idx + 1}
                       </span>
                       <span className="font-mono text-sm font-semibold text-foreground">
                         {phase.months}
@@ -98,7 +99,7 @@ export default function RoadmapPage() {
                             key={goal}
                             className="flex items-start gap-3 text-sm leading-relaxed text-foreground sm:text-base"
                           >
-                            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-surface-tint text-defensive">
+                            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-[0.25rem] border border-defensive/40 bg-defensive-soft text-defensive">
                               <Check className="size-3 stroke-[3]" aria-hidden="true" />
                             </span>
                             <span>{goal}</span>
@@ -121,11 +122,11 @@ export default function RoadmapPage() {
                       </dl>
                     </div>
 
-                    <div className="rounded-xl border border-border-subtle bg-surface-tint px-5 py-4">
-                      <p className="font-mono text-xs font-bold tracking-wider text-foreground uppercase">
-                        Milestone deliverable
+                    <div className="rounded-card border border-border-subtle border-l-2 border-l-accent bg-code px-5 py-4">
+                      <p className="font-mono text-xs font-bold tracking-wider text-accent uppercase">
+                        &gt; milestone deliverable
                       </p>
-                      <p className="mt-1.5 text-sm leading-relaxed font-medium text-foreground sm:text-base">
+                      <p className="mt-1.5 text-sm leading-relaxed text-cream sm:text-base">
                         {phase.milestoneDeliverable}
                       </p>
                     </div>
@@ -154,12 +155,12 @@ export default function RoadmapPage() {
           aria-labelledby="roadmap-next-heading"
           className="card bg-surface p-6 text-foreground"
         >
-          <span className="tag-flat">Stage index</span>
+          <span className="tag-flat">stage index</span>
           <h2
             id="roadmap-next-heading"
-            className="mt-3 display-heading text-2xl text-foreground sm:text-3xl"
+            className="display-heading mt-3 text-2xl text-cream sm:text-3xl"
           >
-            What you build in each stage
+            what you build in each stage
           </h2>
           <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
             The roadmap tells you when to study a domain. The stage index tells you what to

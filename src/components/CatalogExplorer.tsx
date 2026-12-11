@@ -131,8 +131,8 @@ export function CatalogExplorer({ items, stages }: CatalogExplorerProps) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
           <p className="eyebrow">Full index</p>
-          <h2 id="catalog-heading" className="display-heading text-2xl text-foreground sm:text-3xl">
-            All {items.length} techniques
+          <h2 id="catalog-heading" className="display-heading text-2xl text-cream sm:text-3xl">
+            all {items.length} techniques
           </h2>
           <p className="text-sm text-muted-foreground">
             Filter by stage, discipline, level, tool, or your saved study progress.
@@ -254,11 +254,11 @@ export function CatalogExplorer({ items, stages }: CatalogExplorerProps) {
 
       {groupedByStage.length === 0 ? (
         <div className="card bg-surface px-6 py-14 text-center">
-          <p className="display-heading text-2xl text-foreground">
-            No techniques match these filters
+          <p className="display-heading text-2xl text-cream">
+            no techniques match these filters
           </p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Try a broader keyword or reset your active filters.
+          <p className="mt-2 font-mono text-xs text-muted-foreground">
+            try a broader keyword, or reset your active filters
           </p>
           <button type="button" onClick={clearFilters} className="btn btn-primary btn-sm mt-5">
             Show all {items.length}
@@ -270,12 +270,12 @@ export function CatalogExplorer({ items, stages }: CatalogExplorerProps) {
             <div key={stage.id} className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="flex items-center gap-2.5">
-                  <span className="tag-flat bg-surface-muted text-foreground tabular-nums">
+                  <span className="tag-flat bg-code text-cream tabular-nums">
                     Stage {stage.id}
                   </span>
                   <Link
                     href={`/stages/${stage.slug}/`}
-                    className="font-display text-lg font-bold text-foreground transition-colors hover:text-accent sm:text-xl"
+                    className="font-display text-lg font-bold text-cream transition-colors hover:text-accent sm:text-xl"
                   >
                     {stage.shortTitle}
                   </Link>
@@ -300,7 +300,7 @@ export function CatalogExplorer({ items, stages }: CatalogExplorerProps) {
                             #{pad(item.id)}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="flex items-center gap-2 font-semibold text-foreground group-hover:text-accent">
+                            <p className="flex items-center gap-2 font-semibold text-cream group-hover:text-accent">
                               <span className="truncate">{item.title}</span>
                               <StatusIcons mastered={mastered} bookmarked={bookmarked} />
                             </p>
@@ -336,7 +336,7 @@ export function CatalogExplorer({ items, stages }: CatalogExplorerProps) {
                               <StatusIcons mastered={mastered} bookmarked={bookmarked} />
                             </span>
                           </div>
-                          <p className="font-bold leading-snug text-foreground group-hover:text-accent">
+                          <p className="font-bold leading-snug text-cream group-hover:text-accent">
                             {item.title}
                           </p>
                           <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">

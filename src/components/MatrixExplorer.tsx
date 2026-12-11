@@ -28,21 +28,21 @@ const COLUMNS: Array<{
 }> = [
   {
     type: "Offensive",
-    heading: "Offensive",
+    heading: "offensive",
     subtitle: "Exploit mechanics, discovery, and adversary emulation.",
-    headerBg: "bg-surface-tint text-offensive",
+    headerBg: "border-b border-l-2 border-l-offensive text-offensive",
   },
   {
     type: "Defensive",
-    heading: "Defensive",
+    heading: "defensive",
     subtitle: "Guardrails, kernel enforcement, and detection engineering.",
-    headerBg: "bg-surface-tint text-defensive",
+    headerBg: "border-b border-l-2 border-l-defensive text-defensive",
   },
   {
     type: "Both",
-    heading: "Dual-use",
+    heading: "dual-use",
     subtitle: "Traffic inspection, binary and graph auditing, purple teaming.",
-    headerBg: "bg-surface-tint text-both",
+    headerBg: "border-b border-l-2 border-l-both text-both",
   },
 ];
 
@@ -122,7 +122,7 @@ export function MatrixExplorer({ items }: { items: CatalogItem[] }) {
                           <span className="mt-px w-10 shrink-0 font-mono text-xs font-bold text-muted-foreground tabular-nums">
                             #{String(item.id).padStart(3, "0")}
                           </span>
-                          <span className="flex-1 font-medium leading-snug text-foreground group-hover:text-accent">
+                          <span className="flex-1 font-medium leading-snug text-cream group-hover:text-accent">
                             {item.title}
                           </span>
                           {mastered && (

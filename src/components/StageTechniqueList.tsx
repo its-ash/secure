@@ -32,7 +32,7 @@ export function StageTechniqueList({ items }: { items: StageTechniqueRow[] }) {
                 #{String(tech.id).padStart(3, "0")}
               </span>
               <div className="min-w-0 space-y-2">
-                <h3 className="flex items-center gap-2 font-bold leading-snug text-foreground group-hover:text-accent">
+                <h3 className="flex items-center gap-2 font-bold leading-snug text-cream group-hover:text-accent">
                   <span>{tech.title}</span>
                   {bookmarked && (
                     <Bookmark
