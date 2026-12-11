@@ -1,8 +1,7 @@
-:HL["/_next/static/chunks/22elx-6thdb3k.css","style"]
+:HL["/_next/static/chunks/3ih1_wtiuo4pl.css","style"]
 :HL["/_next/static/media/660acf689794c992-s.p.2_mbdogr7ni8i.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/media/9a321a2c78eff0b5-s.p.1bkzbscqrt8rl.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
-:HL["/_next/static/media/d8aeca813a9ab546-s.p.18rizl4rsrl42.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 3:[["children",{"s":"__PAGE__","h":160}]]
 2:[["children",{"s":{"n":"slug","t":"d","k":"10-anti-csrf-samesite-hardening","s":[]},"h":96,"c":"$Q3"}]]
 1:[["children",{"s":"techniques","h":64,"c":"$Q2"}]]
-0:{"b":"z9M3zfqwwFVsbOR2E06nU","t":{"t":{"s":"","h":16,"c":"$Q1"}}}
+0:{"b":"Z3W5PMZj3XB-ZEJokde0X","t":{"t":{"s":"","h":16,"c":"$Q1"}}}
