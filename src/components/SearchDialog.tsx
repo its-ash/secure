@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CornerDownLeft } from "lucide-react";
 import type { CatalogItem } from "@/types/curriculum";
 import { TypeBadge } from "@/components/TypeBadge";
+import { ProseText } from "@/components/ProseText";
 
 interface SearchDialogProps {
   items: CatalogItem[];
@@ -55,6 +56,7 @@ export function SearchDialog({
           `#${item.id}`,
           item.title,
           item.summary,
+          item.quickExample,
           item.type,
           item.difficulty,
           `stage ${item.stageId}`,
@@ -178,6 +180,12 @@ export function SearchDialog({
                         }`}
                       >
                         Stage {item.stageId} · {item.difficulty}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-cream-dim">
+                        <span className="mr-1 font-mono text-[10px] font-bold text-accent uppercase">
+                          ex:
+                        </span>
+                        <ProseText text={item.quickExample} />
                       </p>
                     </div>
                     <span className="hidden shrink-0 sm:inline-flex">

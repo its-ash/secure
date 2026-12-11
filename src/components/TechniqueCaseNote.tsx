@@ -45,6 +45,12 @@ export function TechniqueCaseNote({ techniqueId }: { techniqueId: number }) {
               <p className="reader-prose text-sm text-foreground">
                 <ProseText text={incident.rootCause} />
               </p>
+              <p className="rounded-control border border-border-subtle bg-code px-3 py-2 text-xs leading-relaxed text-cream">
+                <span className="mr-1.5 font-mono text-[10px] font-bold tracking-wider text-accent uppercase">
+                  trigger:
+                </span>
+                <ProseText text={incident.example} />
+              </p>
               <p className="reader-prose text-sm text-muted-foreground">
                 <span className="font-semibold text-foreground">Build instead: </span>
                 <ProseText text={incident.lesson} />

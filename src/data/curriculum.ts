@@ -83,6 +83,7 @@ export function getCatalogItems(): CatalogItem[] {
     type: t.type,
     difficulty: t.difficulty,
     summary: t.summary,
+    quickExample: t.instantExamples.small,
     standards: t.standards,
     tools: t.handsOnPractice.tools,
     subtopicTitles: t.subtopics.map((s) => s.title),

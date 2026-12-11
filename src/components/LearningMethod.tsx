@@ -38,6 +38,12 @@ export function LearningMethod() {
             <p className="text-sm leading-relaxed text-muted-foreground">
               <ProseText text={part.detail} />
             </p>
+            <p className="mt-auto rounded-control border border-border-subtle bg-code px-3 py-2 text-xs leading-relaxed text-cream">
+              <span className="mr-1.5 font-mono text-[10px] font-bold tracking-wider text-accent uppercase">
+                ex:
+              </span>
+              <ProseText text={part.example} />
+            </p>
           </li>
         ))}
       </ol>
@@ -70,6 +76,12 @@ export function LearningMethod() {
                 </p>
                 <p className="max-w-[68ch] text-sm leading-relaxed text-muted-foreground">
                   <ProseText text={step.detail} />
+                </p>
+                <p className="max-w-[68ch] rounded-control border border-border-subtle bg-code px-3 py-2 text-xs leading-relaxed text-cream">
+                  <span className="mr-1.5 font-mono text-[10px] font-bold tracking-wider text-accent uppercase">
+                    ex:
+                  </span>
+                  <ProseText text={step.example} />
                 </p>
               </div>
             </li>

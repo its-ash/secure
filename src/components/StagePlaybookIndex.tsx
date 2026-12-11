@@ -117,6 +117,33 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
                     <ProseText text={guide.threatInOneLine} />
                   </p>
 
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {guide.instantExamples.map((item) => (
+                      <div
+                        key={item.label}
+                        className={`rounded-control border bg-code px-3.5 py-3 space-y-1.5 ${
+                          item.kind === "tricky" ? "border-warn/35" : "border-accent/30"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`badge font-mono uppercase ${
+                              item.kind === "tricky" ? "tone-warn" : "tone-accent"
+                            }`}
+                          >
+                            {item.kind === "tricky" ? "tricky" : "small"}
+                          </span>
+                          <span className="font-mono text-xs font-bold text-cream">
+                            {item.label}
+                          </span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-cream">
+                          <ProseText text={item.example} />
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
                   <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                     {COLUMNS.map((column) => {
                       const Icon = column.icon;
@@ -159,6 +186,12 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
                         <p className="mt-1 text-sm leading-relaxed text-foreground">
                           <ProseText text={caveat.caveat.detail} />
                         </p>
+                        <p className="mt-2 rounded-control border border-border-subtle bg-code px-3 py-2 text-xs leading-relaxed text-cream">
+                          <span className="mr-1.5 font-mono text-[11px] font-bold tracking-wider text-warn uppercase">
+                            ex:
+                          </span>
+                          <ProseText text={caveat.caveat.example} />
+                        </p>
                         <Link
                           href={`/techniques/${caveat.tech.slug}/#caveats`}
                           className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] font-bold text-foreground uppercase underline underline-offset-2"
@@ -176,6 +209,12 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
                         <p className="mt-1.5 text-sm font-bold text-foreground">{edge.edge.title}</p>
                         <p className="mt-1 text-sm leading-relaxed text-foreground">
                           <ProseText text={edge.edge.scenario} />
+                        </p>
+                        <p className="mt-2 rounded-control border border-warn/30 bg-code px-3 py-2 text-xs leading-relaxed text-cream">
+                          <span className="mr-1.5 font-mono text-[11px] font-bold tracking-wider text-warn uppercase">
+                            tricky:
+                          </span>
+                          <ProseText text={edge.edge.example} />
                         </p>
                         <p className="mt-2 text-sm leading-relaxed text-foreground">
                           <span className="font-mono text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
@@ -203,6 +242,12 @@ export function StagePlaybookIndex({ limit }: { limit?: number }) {
                     </p>
                     <p className="mt-1 max-w-[68ch] text-sm leading-relaxed text-cream">
                       <ProseText text={guide.misconception.detail} />
+                    </p>
+                    <p className="mt-2 rounded-control border border-border-subtle bg-surface px-3 py-2 text-xs leading-relaxed text-cream">
+                      <span className="mr-1.5 font-mono text-[11px] font-bold tracking-wider text-warn uppercase">
+                        ex:
+                      </span>
+                      <ProseText text={guide.misconception.example} />
                     </p>
                   </div>
 

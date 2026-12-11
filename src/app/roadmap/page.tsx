@@ -4,6 +4,7 @@ import { ArrowUpRight, Check } from "lucide-react";
 import { ROADMAP_PHASE_COUNT, ROADMAP_PHASES, ROADMAP_TOTAL_MONTHS, STAGES, TOTAL_TECHNIQUES } from "@/data/curriculum";
 import { PhaseProgressPill } from "@/components/StageProgressPill";
 import { LearningMethod } from "@/components/LearningMethod";
+import { ProseText } from "@/components/ProseText";
 
 export const metadata: Metadata = {
   title: `${ROADMAP_TOTAL_MONTHS}-Month Practical Learning Roadmap`,
@@ -88,6 +89,12 @@ export default function RoadmapPage() {
                       </h2>
                       <p className="max-w-[64ch] text-sm leading-relaxed text-pretty text-muted-foreground sm:text-base">
                         {phase.summary}
+                      </p>
+                      <p className="rounded-control border border-border-subtle bg-code px-4 py-3 text-sm leading-relaxed text-cream">
+                        <span className="mr-2 font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
+                          ex:
+                        </span>
+                        <ProseText text={phase.quickExample} />
                       </p>
                     </div>
 

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import type { CatalogItem, TechniqueType } from "@/types/curriculum";
+import { ProseText } from "@/components/ProseText";
 import { useProgress } from "@/lib/progress";
 
 const FRAMEWORK_FILTERS = [
@@ -122,8 +123,16 @@ export function MatrixExplorer({ items }: { items: CatalogItem[] }) {
                           <span className="mt-px w-10 shrink-0 font-mono text-xs font-bold text-muted-foreground tabular-nums">
                             #{String(item.id).padStart(3, "0")}
                           </span>
-                          <span className="flex-1 font-medium leading-snug text-cream group-hover:text-accent">
-                            {item.title}
+                          <span className="min-w-0 flex-1 space-y-1">
+                            <span className="block font-medium leading-snug text-cream group-hover:text-accent">
+                              {item.title}
+                            </span>
+                            <span className="line-clamp-2 block text-xs leading-relaxed text-muted-foreground">
+                              <span className="mr-1 font-mono text-[10px] font-bold text-accent uppercase">
+                                ex:
+                              </span>
+                              <ProseText text={item.quickExample} />
+                            </span>
                           </span>
                           {mastered && (
                             <CheckCircle2

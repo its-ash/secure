@@ -59,14 +59,16 @@ function estimateReadMinutes(tech: (typeof TECHNIQUES)[number]): number {
   const text = [
     tech.summary,
     tech.mentalModel,
-    ...tech.subtopics.map((s) => `${s.title} ${s.explanation} ${s.keyMechanism}`),
+    tech.instantExamples.small,
+    tech.instantExamples.tricky,
+    ...tech.subtopics.map((s) => `${s.title} ${s.explanation} ${s.keyMechanism} ${s.example}`),
     tech.practicalExample.scenario,
     tech.practicalExample.vulnerableOrAttack.annotation,
     tech.practicalExample.hardenedOrDefense.annotation,
     ...tech.practicalExample.walkthrough,
-    ...tech.caveats.map((c) => `${c.title} ${c.detail}`),
-    ...tech.edgeCases.map((e) => `${e.title} ${e.scenario} ${e.mitigation}`),
-    ...(tech.detection ?? []).map((d) => `${d.source} ${d.signal}`),
+    ...tech.caveats.map((c) => `${c.title} ${c.detail} ${c.example}`),
+    ...tech.edgeCases.map((e) => `${e.title} ${e.scenario} ${e.mitigation} ${e.example}`),
+    ...(tech.detection ?? []).map((d) => `${d.source} ${d.signal} ${d.example}`),
     tech.handsOnPractice.labIdea,
     ...tech.handsOnPractice.verificationSteps,
   ].join(" ");
@@ -201,12 +203,30 @@ export default async function TechniqueDetailPage({
           )}
         </header>
 
-        {/* Mental model: pure calm prose */}
+        {/* Mental model: pure calm prose + instant small & tricky examples */}
         <section id="mental-model" tabIndex={-1} className="scroll-mt-24 space-y-5 outline-none">
           <h2 className={H2}>Mental model</h2>
           <p className="reader-prose text-foreground">
             <ProseText text={tech.mentalModel} />
           </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-card border border-accent/30 bg-code p-4 space-y-1.5">
+              <p className="font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
+                <span aria-hidden="true">&gt;</span> small example
+              </p>
+              <p className="text-sm leading-relaxed text-cream">
+                <ProseText text={tech.instantExamples.small} />
+              </p>
+            </div>
+            <div className="rounded-card border border-warn/30 bg-code p-4 space-y-1.5">
+              <p className="font-mono text-[11px] font-bold tracking-wider text-warn uppercase">
+                <span aria-hidden="true">!</span> tricky / edge case
+              </p>
+              <p className="text-sm leading-relaxed text-cream">
+                <ProseText text={tech.instantExamples.tricky} />
+              </p>
+            </div>
+          </div>
           <TechniqueCaseNote techniqueId={tech.id} />
         </section>
 
@@ -233,6 +253,14 @@ export default async function TechniqueDetailPage({
                   </p>
                   <p className="reader-prose text-[0.96rem] text-cream">
                     <ProseText text={sub.keyMechanism} />
+                  </p>
+                </div>
+                <div className="rounded-card border border-border-subtle bg-surface px-4 py-3 space-y-1">
+                  <p className="font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
+                    <span aria-hidden="true">$</span> example
+                  </p>
+                  <p className="text-sm leading-relaxed text-cream">
+                    <ProseText text={sub.example} />
                   </p>
                 </div>
               </div>
@@ -305,6 +333,12 @@ export default async function TechniqueDetailPage({
                 <p className="reader-prose text-cream">
                   <ProseText text={cav.detail} />
                 </p>
+                <p className="rounded-control border border-border-subtle bg-code px-3.5 py-2.5 text-sm leading-relaxed text-cream">
+                  <span className="mr-2 font-mono text-[11px] font-bold tracking-wider text-warn uppercase">
+                    ex:
+                  </span>
+                  <ProseText text={cav.example} />
+                </p>
               </li>
             ))}
           </ul>
@@ -333,6 +367,12 @@ export default async function TechniqueDetailPage({
                   <p className="reader-prose text-cream">
                     <ProseText text={d.signal} />
                   </p>
+                  <p className="rounded-control border border-border-subtle bg-code px-3.5 py-2 text-sm leading-relaxed text-cream">
+                    <span className="mr-2 font-mono text-[11px] font-bold tracking-wider text-magenta uppercase">
+                      sample:
+                    </span>
+                    <ProseText text={d.example} />
+                  </p>
                 </li>
               ))}
             </ul>
@@ -342,7 +382,7 @@ export default async function TechniqueDetailPage({
         {/* Hands-on lab */}
         <section id="hands-on" tabIndex={-1} className={SECTION}>
             <h2 className={H2}>
-              <span className="text-cyan">04</span> hands-on lab
+              <span className="text-cyan">06</span> hands-on lab
             </h2>
           <p className="reader-prose text-cream">
             <ProseText text={tech.handsOnPractice.labIdea} />
@@ -372,7 +412,7 @@ export default async function TechniqueDetailPage({
         {related.length > 0 && (
           <section id="related" tabIndex={-1} className={SECTION}>
           <h2 className={H2}>
-            <span className="text-orange">06</span> related reading
+            <span className="text-orange">07</span> related reading
           </h2>
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {related.map((rel) => (

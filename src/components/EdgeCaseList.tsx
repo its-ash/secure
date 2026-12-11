@@ -25,7 +25,7 @@ export function EdgeCaseList({ edgeCases }: { edgeCases: EdgeCase[] }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-2xl font-bold tracking-tight text-cream">
-          <span className="text-orange">&gt;</span> edge cases &amp; bypasses
+          <span className="text-orange">04</span> edge cases &amp; bypasses
         </h2>
         <button type="button" onClick={toggleAll} className="btn btn-ghost btn-sm">
           {allExpanded ? "Collapse all" : "Expand all"}
@@ -57,6 +57,14 @@ export function EdgeCaseList({ edgeCases }: { edgeCases: EdgeCase[] }) {
                 </p>
                 <p className="reader-prose text-cream">
                   <ProseText text={edge.scenario} />
+                </p>
+              </div>
+              <div className="rounded-control border border-warn/30 bg-code px-4 py-3 space-y-1">
+                <p className="font-mono text-[11px] font-bold tracking-wider text-warn uppercase">
+                  <span aria-hidden="true">&gt; </span>tricky example
+                </p>
+                <p className="text-sm leading-relaxed text-cream">
+                  <ProseText text={edge.example} />
                 </p>
               </div>
               <div className="space-y-1">

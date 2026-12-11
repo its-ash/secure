@@ -6,6 +6,7 @@ import { Bookmark, CheckCircle2, LayoutGrid, List, RotateCcw, Search } from "luc
 import type { CatalogItem, Difficulty, Stage, TechniqueType } from "@/types/curriculum";
 import { TypeBadge } from "@/components/TypeBadge";
 import { DifficultyBadge } from "@/components/DifficultyBadge";
+import { ProseText } from "@/components/ProseText";
 import { useProgress } from "@/lib/progress";
 
 interface CatalogExplorerProps {
@@ -76,6 +77,7 @@ export function CatalogExplorer({ items, stages }: CatalogExplorerProps) {
           `#${item.id}`,
           item.title,
           item.summary,
+          item.quickExample,
           ...item.standards,
           ...item.tools,
           ...item.subtopicTitles,
@@ -307,6 +309,12 @@ export function CatalogExplorer({ items, stages }: CatalogExplorerProps) {
                             <p className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">
                               {item.summary}
                             </p>
+                            <p className="mt-1 line-clamp-1 text-xs text-cream-dim">
+                              <span className="mr-1.5 font-mono text-[10px] font-bold tracking-wider text-accent uppercase">
+                                ex:
+                              </span>
+                              <ProseText text={item.quickExample} />
+                            </p>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
                             <DifficultyBadge difficulty={item.difficulty} />
@@ -339,8 +347,14 @@ export function CatalogExplorer({ items, stages }: CatalogExplorerProps) {
                           <p className="font-bold leading-snug text-cream group-hover:text-accent">
                             {item.title}
                           </p>
-                          <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">
+                          <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                             {item.summary}
+                          </p>
+                          <p className="line-clamp-2 flex-1 rounded-control border border-border-subtle bg-code px-2.5 py-2 text-xs leading-relaxed text-cream">
+                            <span className="mr-1.5 font-mono text-[10px] font-bold tracking-wider text-accent uppercase">
+                              ex:
+                            </span>
+                            <ProseText text={item.quickExample} />
                           </p>
                           <div className="flex flex-wrap items-center gap-2 pt-1">
                             <TypeBadge type={item.type} />

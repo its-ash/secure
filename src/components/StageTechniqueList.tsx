@@ -5,6 +5,7 @@ import { Bookmark, CheckCircle2 } from "lucide-react";
 import type { CatalogItem } from "@/types/curriculum";
 import { TypeBadge } from "@/components/TypeBadge";
 import { DifficultyBadge } from "@/components/DifficultyBadge";
+import { ProseText } from "@/components/ProseText";
 import { useProgress } from "@/lib/progress";
 
 interface StageTechniqueRow extends CatalogItem {
@@ -49,6 +50,12 @@ export function StageTechniqueList({ items }: { items: StageTechniqueRow[] }) {
                 </h3>
                 <p className="line-clamp-2 max-w-[68ch] text-sm leading-relaxed text-muted-foreground">
                   {tech.summary}
+                </p>
+                <p className="line-clamp-2 max-w-[68ch] rounded-control border border-border-subtle bg-code px-3 py-2 text-xs leading-relaxed text-cream">
+                  <span className="mr-1.5 font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
+                    ex:
+                  </span>
+                  <ProseText text={tech.quickExample} />
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <TypeBadge type={tech.type} />

@@ -70,6 +70,12 @@ export function RealWorldCases({ limit }: { limit?: number }) {
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   <ProseText text={incident.whatHappened} />
                 </p>
+                <p className="rounded-control border border-border-subtle bg-code px-3 py-2 text-xs leading-relaxed text-cream">
+                  <span className="mr-1.5 font-mono text-[10px] font-bold tracking-wider text-accent uppercase">
+                    trigger:
+                  </span>
+                  <ProseText text={incident.example} />
+                </p>
                 <div className="mt-auto space-y-2 border-t border-border-subtle pt-3">
                   <p className="text-sm leading-relaxed text-cream">
                     <span className="font-mono text-[11px] font-bold tracking-wider text-cyan uppercase">

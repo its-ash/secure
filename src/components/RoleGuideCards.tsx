@@ -37,6 +37,14 @@ export function RoleGuideCards() {
                   <ProseText text={role.useItFor} />
                 </p>
               </div>
+              <div className="rounded-control border border-border-subtle bg-code px-3.5 py-2.5">
+                <p className="font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
+                  Example (small &amp; tricky)
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-cream">
+                  <ProseText text={role.example} />
+                </p>
+              </div>
             </dd>
           </div>
         ))}

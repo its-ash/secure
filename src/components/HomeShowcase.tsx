@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type { CatalogItem, Stage } from "@/types/curriculum";
+import { ProseText } from "@/components/ProseText";
 import { useProgress } from "@/lib/progress";
 
 interface HomeShowcaseProps {
@@ -237,6 +238,12 @@ export function HomeShowcase({ items, stages, roadmapMonths }: HomeShowcaseProps
                           aria-hidden="true"
                         />
                       </Link>
+                      <p className="mt-2 line-clamp-2 font-sans text-xs leading-relaxed text-cream-dim">
+                        <span className="mr-1.5 font-mono text-[10px] font-bold tracking-wider text-accent uppercase">
+                          ex:
+                        </span>
+                        <ProseText text={activeItem.quickExample} />
+                      </p>
                       <div className="mt-3 flex items-center gap-3">
                         <div
                           className="meter flex-1"
@@ -311,12 +318,15 @@ export function HomeShowcase({ items, stages, roadmapMonths }: HomeShowcaseProps
                     </div>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <h3 className="font-mono text-base font-bold leading-snug text-cream">
                       {stage.shortTitle}
                     </h3>
-                    <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                    <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                       {stage.overview}
+                    </p>
+                    <p className="line-clamp-3 rounded-control border border-border-subtle bg-code px-2.5 py-2 text-[11px] leading-relaxed text-cream">
+                      <ProseText text={stage.quickExample} />
                     </p>
                   </div>
 

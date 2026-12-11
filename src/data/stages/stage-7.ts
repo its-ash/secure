@@ -12,6 +12,12 @@ export const stage7Techniques: Technique[] = [
       "Protecting confidentiality and integrity at the same time with unique nonces, and encrypting data keys with customer master keys (CMK/KEK) inside a KMS or HSM for cheap rotation.",
     mentalModel:
       "Encryption without authentication leaves ciphertext malleable: an attacker who flips bits, or exploits a CBC padding oracle, can forge plaintext without the key. AEAD (Authenticated Encryption with Associated Data) binds confidentiality, ciphertext integrity, and unencrypted context metadata (AAD) under one tag. Envelope encryption keeps high-throughput DEKs near the data and holds KEKs inside a remote KMS or HSM. DEK means Data Encryption Key; KEK means Key Encryption Key.",
+    instantExamples: {
+      small:
+        "Encrypting a tax ID with `AES-256-GCM`, a fresh 12-byte `iv`, and `AAD={\"tenantId\":\"t1\"}` rejects any 1-bit flip or row swap with `InvalidTag` before releasing plaintext.",
+      tricky:
+        "Reusing one 96-bit `AES-256-GCM` nonce across two encryptions under the same DEK leaks `C1 ^ C2 = P1 ^ P2` and recovers the `GHASH` key `H`, letting an attacker forge valid tags for arbitrary ciphertexts.",
+    },
     standards: [
       "OWASP ASVS 5.0 V11 (Cryptography)",
       "OWASP Top 10:2025 A04 (Cryptographic Failures)",
@@ -27,6 +33,8 @@ export const stage7Techniques: Technique[] = [
           "AES-256-GCM and ChaCha20-Poly1305 pair a stream-like cipher with a universal hash MAC (GHASH or Poly1305). Any change to ciphertext, IV, or Additional Authenticated Data (AAD) fails verification before the plaintext is released.",
         keyMechanism:
           "Put tenant_id, record_id, and key_version into AAD. This stops ciphertext swapping between rows or tenants that share a DEK.",
+        example:
+          "Copy an encrypted `tax_id` blob from `tenantId=\"acme\"` into `tenantId=\"beta\"`'s row: because `AAD` is recomputed with `\"beta\"`, `decipher.final()` throws `InvalidTag` even though the DEK and ciphertext bytes never changed.",
       },
       {
         title: "Nonce Uniqueness and Birthday Bounds",
@@ -34,6 +42,8 @@ export const stage7Techniques: Technique[] = [
           "AES-GCM uses a 96-bit nonce. Reusing a (key, nonce) pair once leaks the XOR of two plaintexts and lets the attacker compute the GHASH authentication key (the forbidden attack). Both confidentiality and integrity collapse.",
         keyMechanism:
           "Under NIST SP 800-38D, random 96-bit nonces hit the 2^-32 collision bound after 2^32 (about 4.29 billion) encryptions with one key. A 192-bit nonce (XChaCha20-Poly1305) or nonce-misuse-resistant AES-GCM-SIV extends safety margins much further.",
+        example:
+          "At 4.29 billion (`2^32`) encryptions under one DEK with random 96-bit nonces, `AES-256-GCM` hits the `2^-32` collision ceiling; switching to `XChaCha20-Poly1305` (192-bit nonce) raises that bound past `2^64` messages.",
       },
       {
         title: "Envelope Encryption (DEK / KEK Separation)",
@@ -41,6 +51,8 @@ export const stage7Techniques: Technique[] = [
           "Sending gigabytes of payload to a cloud KMS adds latency and API rate limits. Instead: generate a fresh 256-bit DEK locally per object or shard, encrypt the payload with AEAD, wrap the DEK with KMS Encrypt or GenerateDataKey, and store it next to the ciphertext.",
         keyMechanism:
           "Rotating the KEK means re-wrapping small DEKs (32 bytes each), or keeping old KEK versions for decryption. New DEKs use the active KEK.",
+        example:
+          "Call `kms:GenerateDataKey` (about 8 ms) to mint a fresh 32-byte DEK, encrypt a 2 GB backup locally with `AES-256-GCM`, and store only the small wrapped DEK header alongside the ciphertext instead of pushing 2 GB through KMS.",
       },
       {
         title: "Key Commitment and Multi-Key Ambiguity",
@@ -48,6 +60,8 @@ export const stage7Techniques: Technique[] = [
           "Standard AES-GCM and ChaCha20-Poly1305 tags are not key-committing: one ciphertext can decrypt to two different plaintexts under two different keys.",
         keyMechanism:
           "Derive two subkeys with HKDF from the DEK (`enc_key` and `commit_key`). Store `commitment = HMAC-SHA256(commit_key, nonce)` with the ciphertext, and check it in constant time before decrypting. AWS Encryption SDK 2.x does this by default with its committing suites (`REQUIRE_ENCRYPT_REQUIRE_DECRYPT`). This blocks invisible-salamander attacks.",
+        example:
+          "In an invisible-salamander attack, one `AES-256-GCM` ciphertext decrypts cleanly to a harmless invoice under key `K1` and a malicious payload under key `K2`; checking `HMAC-SHA256(commit_key, nonce)` first rejects the mismatch.",
       },
       {
         title: "Unauthenticated Modes: CBC Padding Oracles and CTR Bit-Flipping",
@@ -55,6 +69,8 @@ export const stage7Techniques: Technique[] = [
           "AES-CBC and AES-CTR give confidentiality only. If a server returns a different error, status code, or timing for bad padding versus bad content, an attacker can decrypt a CBC ciphertext byte by byte (Vaudenay 2002, later POODLE and Lucky13). In CTR or CBC, flipping a ciphertext bit flips a predictable plaintext bit.",
         keyMechanism:
           "Replace CBC/CTR with an AEAD mode. If a legacy format must keep CBC, use Encrypt-then-MAC (HMAC-SHA256 over IV || ciphertext with a separate key) and verify the MAC in constant time before any padding check. Tools like `padbuster` prove the oracle in a lab.",
+        example:
+          "An API returning HTTP `500` on invalid PKCS#7 padding vs. HTTP `400` on bad JSON lets `padbuster` recover a 16-byte `AES-256-CBC` block in at most `16 * 256 = 4,096` probes, while XORing 4 bytes of `AES-256-CTR` ciphertext flips `role=user` to `role=root`.",
       },
       {
         title: "KEK Rotation Semantics in Cloud KMS and Vault Transit",
@@ -62,6 +78,8 @@ export const stage7Techniques: Technique[] = [
           "Rotation in a KMS creates new key material under the same key ID and keeps old versions for decryption. It does not re-encrypt anything. If old key material is compromised, rotation alone does not protect DEKs already wrapped under it.",
         keyMechanism:
           "AWS KMS: `EnableKeyRotation` with `RotationPeriodInDays` (90-2560) or `RotateKeyOnDemand`; use `ReEncrypt` to re-wrap DEKs without exposing plaintext. Vault Transit: `vault write -f transit/keys/app/rotate`, then `transit/rewrap/app` and raise `min_decryption_version` to retire old versions. GCP KMS: set a rotation period and disable or destroy old versions only after re-wrapping.",
+        example:
+          "Running `vault write -f transit/keys/app/rotate` creates key version `v2` for new encryptions while `v1` still decrypts old blobs; you must run `transit/rewrap/app` on stored DEKs before raising `min_decryption_version=2`.",
       },
     ],
     practicalExample: {
@@ -195,16 +213,22 @@ export async function decryptTaxId(
         title: "DEK Caching vs. Per-Record KMS Cost",
         detail:
           "Calling KMS GenerateDataKey on every row works for low-volume PII but adds about 5-20 ms and API cost at high throughput. Use a short-lived local Data Key Cache (e.g., AWS Encryption SDK Caching CMM) bounded by TTL (minutes) and max messages (< 2^32, typically <= 100,000), or derive a per-message subkey with HKDF.",
+        example:
+          "Encrypting 5,000 events/sec with uncached `kms:GenerateDataKey` hits AWS KMS `ThrottlingException` and high daily API bills, whereas a 5-minute cache capped at `100,000` messages cuts KMS calls by 99.9%.",
       },
       {
         title: "Streaming Decryption Releases Unverified Plaintext",
         detail:
           "In AES-GCM, the tag is verified only at decipher.final(). Never stream decrypted chunks to a client or parser before final() succeeds, or attackers can exploit unauthenticated partial plaintext.",
+        example:
+          "Piping `decipher.update(chunk)` straight into `res.write()` delivers attacker-modified JSON bytes to the browser before `decipher.final()` raises `InvalidTag` at EOF.",
       },
       {
         title: "Ciphertext Length Still Leaks Metadata",
         detail:
           "AEAD hides plaintext content, not plaintext length. For sensitive fixed-domain values (passwords, boolean flags, short IDs), pad plaintexts to fixed buckets before encryption to block traffic analysis or record-type guessing. Padding means adding bytes so all values reach the same length.",
+        example:
+          "Without bucketing, an `AES-256-GCM` column storing `\"true\"` (4 bytes) vs. `\"false\"` (5 bytes) reveals the exact boolean value from ciphertext length alone.",
       },
     ],
     edgeCases: [
@@ -214,6 +238,8 @@ export async function decryptTaxId(
           "A high-throughput telemetry pipeline encrypts 500,000 events/sec with one shared DEK and random 96-bit AES-GCM nonces. Within about 2.4 hours it crosses 2^32 messages, and a nonce collision becomes likely.",
         mitigation:
           "Switch to XChaCha20-Poly1305 (192-bit nonce, safe up to about 2^64 random messages) or AES-GCM-SIV (RFC 8452, nonce-misuse-resistant). Or use deterministic monotonic 96-bit counters, or HKDF per-message keys with hard re-key thresholds well below 2^32.",
+        example:
+          "One cached DEK encrypting `500,000` rows/sec with `crypto.randomBytes(12)` crosses `2^32` messages in 2.4 hours, where a duplicate `(DEK, nonce)` pair leaks plaintext XORs and the `GHASH` key.",
       },
       {
         title: "VM Snapshot Rollback or Container Clone Replaying Nonces",
@@ -221,6 +247,8 @@ export async function decryptTaxId(
           "An application uses a deterministic counter nonce saved in memory or on disk. A VM snapshot restore rolls the counter back, the same DEK stays in use, and identical (key, nonce) pairs repeat.",
         mitigation:
           "Never rely on software counters alone across stateful snapshots. Rotate the key on boot, or mix a fresh 96-bit CSPRNG salt per boot with HKDF key derivation so each restart gets a unique subkey.",
+        example:
+          "Restoring a VM snapshot rewinds an `AES-256-GCM` counter from `0x000010A0` back to `0x00000400` under the same DEK, replaying identical `(key, nonce)` pairs for the next 3,232 writes.",
       },
       {
         title: "Truncated GCM Authentication Tags",
@@ -228,6 +256,8 @@ export async function decryptTaxId(
           "A developer sets `authTagLength` to 4 or 8 bytes to save database space. This allows online forgery trials at 1 in 2^32 and can expose GHASH key weaknesses.",
         mitigation:
           "Always require full 128-bit (16-byte) authentication tags for AES-GCM and Poly1305.",
+        example:
+          "Setting `{ authTagLength: 4 }` shrinks tag space to `2^32`, letting a high-speed online attacker forge valid ciphertexts or recover the `GHASH` authentication key across repeated retries.",
       },
     ],
     detection: [
@@ -235,16 +265,22 @@ export async function decryptTaxId(
         source: "Cloud KMS / HSM audit logs",
         signal:
           "Alerts on `Decrypt` calls with unexpected `EncryptionContext` mismatches, abnormal `GenerateDataKey` spikes, or key policy changes that grant wildcard principals.",
+        example:
+          "CloudTrail `eventName: \"Decrypt\"` returns `errorCode: \"InvalidCiphertextException\"` with `encryptionContext.tenantId: \"t2\"` against a DEK wrapped for `\"t1\"`, flagging cross-tenant blob replay.",
       },
       {
         source: "Application & crypto telemetry",
         signal:
           "Elevated AEAD `InvalidTag` failures (ciphertext tampering, AAD tenant mismatch, or key-version drift) or cached DEK counters near re-key limits.",
+        example:
+          "App metrics log `crypto.aead.decrypt_error{reason=\"InvalidTag\",key_version=\"v3\"}` spiking from 0 to 42/min on `POST /billing/tax-id` after a client mutates stored envelopes.",
       },
       {
         source: "SAST / CI pipeline logs",
         signal:
           "Build policy alerts on unauthenticated cipher modes (`aes-*-cbc`, `aes-*-ctr`, `aes-*-ecb`), static IVs, or truncated GCM tags (< 16 bytes).",
+        example:
+          "Semgrep rule `node.crypto.insecure-cipher-mode` blocks a PR containing `crypto.createCipheriv(\"aes-256-cbc\", key, Buffer.alloc(16, 0))` or `{ authTagLength: 8 }`.",
       },
     ],
     handsOnPractice: {
@@ -276,6 +312,12 @@ export async function decryptTaxId(
       "Verifying file and message integrity and authenticity with collision-resistant hashes (SHA-256 and up), keyed MACs, and modern asymmetric signatures, while retiring MD5, SHA-1, DES, and RC4.",
     mentalModel:
       "Hashing, MACs, and digital signatures solve three separate trust problems. Unkeyed hashes (SHA-256, SHA-3) detect accidental change against a known digest. MACs prove symmetric authenticity between parties that share a secret key, without length-extension flaws. Asymmetric signatures (Ed25519, ECDSA P-256) give non-repudiable verification to anyone holding only a public key. A MAC is a keyed hash: it needs a secret key.",
+    instantExamples: {
+      small:
+        "Signing a webhook with `HMAC-SHA256(secret, ts + \".\" + raw_body)` and checking it with `hmac.compare_digest()` defeats length extension, replay, and timing side channels in three lines.",
+      tricky:
+        "Two `ECDSA` (`ES256`) signatures sharing one random nonce `k` reveal `k = (z1 - z2) / (s1 - s2) mod n` and immediately recover the private key `d` (the Sony PS3 signing bug).",
+    },
     standards: [
       "FIPS 180-4 / FIPS 202 (SHA-2 / SHA-3)",
       "FIPS 198-1 (HMAC)",
@@ -290,6 +332,8 @@ export async function decryptTaxId(
           "Merkle-Damgard hashes (MD5, SHA-1, SHA-256, SHA-512) process input in blocks and output their internal compression state. Naive builds like SHA256(secret || message) let attackers compute SHA256(secret || message || padding || extra) without the secret.",
         keyMechanism:
           "HMAC-SHA256 applies nested inner and outer padded keys (H((K ^ opad) || H((K ^ ipad) || m))) to defeat length extension. SHA-3 (Keccak sponge) and BLAKE3 are also immune to length extension.",
+        example:
+          "Given `SHA256(secret || \"user=bob\")` and the secret's length, `hash_extender` computes a valid digest for `\"user=bob\\x80...&admin=true\"` without knowing `secret`; `HMAC-SHA256` blocks this via its outer keyed pass.",
       },
       {
         title: "Constant-Time MAC Verification",
@@ -297,6 +341,8 @@ export async function decryptTaxId(
           "Comparing two HMAC digests with == or === stops at the first mismatched byte. Over low-jitter local links or repeated webhook probes, attackers can measure nanosecond timing differences and forge a valid MAC byte by byte.",
         keyMechanism:
           "Always validate fixed-length MAC buffers with constant-time equality primitives such as Python hmac.compare_digest() or Node.js crypto.timingSafeEqual(), after checking equal byte lengths.",
+        example:
+          "Comparing a 64-hex-char MAC with `provided == expected` exits nanoseconds earlier on byte 0 mismatch than byte 31, enabling byte-by-byte forgery; `hmac.compare_digest()` checks all 32 bytes in fixed time.",
       },
       {
         title: "Password Hashing vs. Fast Cryptographic Hashes",
@@ -304,6 +350,8 @@ export async function decryptTaxId(
           "SHA-256 and HMAC-SHA256 support maximum hardware speed (billions of hashes/sec on GPUs). They are unsafe for low-entropy user passwords, even with per-user salts.",
         keyMechanism:
           "Use memory-hard Key Derivation Functions (Argon2id per OWASP ASVS 5.0, or scrypt/bcrypt where FIPS compatibility dictates PBKDF2-HMAC-SHA256 with high iteration counts) for passwords, reserving SHA-256/HKDF for high-entropy secrets and data integrity.",
+        example:
+          "One RTX 4090 hashes `SHA-256` at >20 billion guesses/sec (cracking 8-char passwords in hours), whereas `Argon2id` (`m=64MiB, t=3, p=1`) slows GPU cracking to hundreds of guesses/sec.",
       },
       {
         title: "Modern Asymmetric Signatures (Ed25519 vs. ECDSA ES256)",
@@ -311,6 +359,8 @@ export async function decryptTaxId(
           "ECDSA (ES256 on P-256) requires a fresh, unpredictable per-signature random nonce k; reusing k or leaking a few bits of k across signatures allows lattice-based private-key recovery. Ed25519 (EdDSA) derives its nonce deterministically via SHA-512 over the private key prefix and message.",
         keyMechanism:
           "Prefer Ed25519 (RFC 8032) for new signing protocols, or deterministic RFC 6979 ECDSA where P-256/FIPS 186-5 compliance is mandatory.",
+        example:
+          "A broken container RNG repeating `k` across two `ES256` JWT signs leaks the P-256 private key immediately, whereas `Ed25519` derives its nonce deterministically from `SHA-512(private_prefix || message)`.",
       },
     ],
     practicalExample: {
@@ -385,16 +435,22 @@ def verify_webhook(
         title: "JWT Algorithm Confusion and Unverified Headers",
         detail:
           "When verifying asymmetric JWS tokens (ES256/EdDSA), never read the alg header to choose between HMAC and asymmetric verification; an attacker can set alg=HS256 and sign using the server's public RSA/EC key.",
+        example:
+          "Passing an `RS256` PEM public key into `jwt.verify(token, pubKey)` without `algorithms: [\"RS256\"]` lets an attacker forge `{\"alg\":\"HS256\",\"role\":\"admin\"}` signed with the public key's raw bytes as an HMAC secret.",
       },
       {
         title: "Canonicalization Gaps in Signed JSON",
         detail:
           "Verifying an HMAC over re-serialized JSON instead of the exact raw HTTP request bytes allows whitespace, key ordering, or duplicate-key parser differentials to bypass validation.",
+        example:
+          "Verifying an HMAC over `JSON.stringify(req.body)` instead of raw HTTP bytes lets an attacker send `{\"amount\":10,\"amount\":9999}` so the signature check and payment handler read different values.",
       },
       {
         title: "ECDSA Signature Malleability (s vs. n - s)",
         detail:
           "In ECDSA, both (r, s) and (r, n - s) are mathematically valid signatures for the same message. Protocols that deduplicate by signature bytes must enforce low-S canonical form (as required in blockchain and strict auth systems).",
+        example:
+          "An attacker replaces `s` with `n - s` in a valid `ES256` signature `(r, s)`, bypassing a replay cache keyed on `SHA-256(signature_bytes)` while still passing verification.",
       },
     ],
     edgeCases: [
@@ -404,6 +460,8 @@ def verify_webhook(
           "A developer calls crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b)) where attacker-controlled b has a different length; Node.js throws RangeError immediately, leaking expected MAC length or crashing the request handler.",
         mitigation:
           "Check exact byte lengths before calling timingSafeEqual, or compare SHA-256 digests of both values if variable-length secrets must be compared.",
+        example:
+          "Sending a 10-byte `X-Signature` header into `crypto.timingSafeEqual(expected32, provided10)` throws `RangeError: Input buffers must have the same byte length`, returning HTTP `500` and leaking the 32-byte digest length.",
       },
       {
         title: "Ed25519 Context Separation and ZIP-215 / Cofactor Ambiguity",
@@ -411,6 +469,8 @@ def verify_webhook(
           "A distributed consensus or multi-tenant protocol checks Ed25519 signatures across two libraries with different strictness on small-order public keys, cofactored vs. cofactorless equations, or non-canonical `R`/`S` encodings, causing split validation outcomes.",
         mitigation:
           "Use `Ed25519ctx` or explicit domain-separation prefixes for distinct message types, and standardize every verifier on one strict validation profile (either uniform cofactored ZIP-215/FIPS 186-5 verification or strict canonical `R`/`A` with `S < L` and small-order key rejection).",
+        example:
+          "Validator A (strict `ed25519-dalek`) rejects a non-canonical `S >= L` or small-order key `A`, while Validator B (lenient cofactor check) accepts the same `Ed25519` signature, splitting cluster consensus.",
       },
       {
         title: "Collision Attacks Against Legacy SHA-1 / MD5 Cache Keys",
@@ -418,6 +478,8 @@ def verify_webhook(
           "An artifact store or deduplication engine still keys immutable blobs by SHA-1 or MD5, allowing chosen-prefix collision attacks (SHAttered / SHA-1 is a Shambles) to swap benign files with malicious ones.",
         mitigation:
           "Migrate all content-addressable storage, integrity manifests, and certificate digests to SHA-256, SHA-384, or BLAKE3, keeping MD5/SHA-1 strictly disallowed for security checks.",
+        example:
+          "Two distinct PDFs crafted via a chosen-prefix `SHA-1` collision (SHAttered) produce the exact same 40-hex-char digest, letting a malicious artifact overwrite a benign entry in a `SHA-1`-keyed cache.",
       },
     ],
     detection: [
@@ -425,16 +487,22 @@ def verify_webhook(
         source: "API gateway / webhook verification logs",
         signal:
           "Sustained spike in HTTP `401` signature mismatches, repeated timestamp-skew rejections, or unusual binary/null-byte padding sequences in signed form bodies.",
+        example:
+          "API gateway logs show `POST /webhooks/partner 401 reason=sig_mismatch` paired with raw form bodies containing `\\x80\\x00\\x00` padding bytes right before `&role=admin`.",
       },
       {
         source: "SAST / CI pipeline logs",
         signal:
           "Alerts on deprecated primitives (`md5`, `sha1`, `des`, `rc4`), raw `SHA256(secret + msg)` MACs, non-constant-time digest comparisons (`==`/`===`), or unpinned JWT `alg` headers.",
+        example:
+          "Semgrep blocks a PR with `CWE-328`/`CWE-208` alerts on `hashlib.sha256(SECRET + body).hexdigest() == sig` and `jwt.decode(tok, key, algorithms=None)`.",
       },
       {
         source: "CI/CD artifact & signing telemetry",
         signal:
           "Alerts on unsigned release artifacts, signature verification failures against pinned public keys, or signing key invocations outside authorized build workflows.",
+        example:
+          "Admission controller logs `signature_verify_failed artifact=api@sha256:9f2a... reason=\"no matching signature for pinned Ed25519 key\"` before pod creation.",
       },
     ],
     handsOnPractice: {
@@ -466,6 +534,12 @@ def verify_webhook(
       "Securing data in transit with mutual certificate authentication between microservices (mTLS) and validating certificate revocation efficiently via OCSP stapling and CRLs.",
     mentalModel:
       "Public Key Infrastructure binds a cryptographic key to an identity through a signed chain of trust anchored in a root CA, while TLS 1.3 turns that identity check into forward-secret encrypted transport in a single round trip. Without mutual authentication (mTLS) or reliable revocation checks (OCSP stapling / short-lived certs), stolen bearer tokens and compromised certificates remain valid until natural expiration.",
+    instantExamples: {
+      small:
+        "Enforcing `TLSv1_3` with `require_client_certificate: true` and SAN pinning `spiffe://prod/ns/orders/sa/billing` ensures only the billing workload can connect and stolen keys cannot decrypt past captures.",
+      tricky:
+        "If an edge proxy terminates mTLS but fails to strip incoming `X-Forwarded-Client-Cert` headers, an external caller with no client cert can inject `URI=spiffe://prod/sa/admin` and spoof any internal service.",
+    },
     standards: [
       "RFC 8446 (TLS 1.3)",
       "RFC 6066 / RFC 7633 (OCSP Stapling & Must-Staple)",
@@ -479,6 +553,8 @@ def verify_webhook(
           "TLS 1.3 removes static RSA key transport, CBC-mode ciphers, SHA-1, and renegotiation, mandating ephemeral Diffie-Hellman (ECDHE) with AEAD ciphers (AES-GCM, ChaCha20-Poly1305) and signing the entire handshake transcript.",
         keyMechanism:
           "Even if a server's long-term TLS private key is stolen later, recorded past traffic cannot be decrypted because session keys depend on ephemeral handshake secrets.",
+        example:
+          "Recording a `TLS 1.2` `AES256-SHA256` session lets an attacker decrypt years of traffic once `server.key` leaks; under `TLS 1.3` (`ECDHE` + `AES-256-GCM`), leaking `server.key` later reveals zero past plaintext.",
       },
       {
         title: "Mutual TLS (mTLS) and SAN-Based Identity Binding",
@@ -486,6 +562,8 @@ def verify_webhook(
           "Standard TLS authenticates only the server. In mTLS, the server sends a CertificateRequest message so the client presents its own X.509 certificate and signs the handshake transcript via CertificateVerify.",
         keyMechanism:
           "Authorization layers must inspect validated Subject Alternative Name (SAN) URI/DNS entries (such as SPIFFE IDs spiffe://prod.corp/ns/payments/sa/checkout) and Extended Key Usage (clientAuth) rather than deprecated Common Name strings or trusting any cert signed by a shared CA.",
+        example:
+          "Envoy verifies the client's `CertificateVerify` signature and checks `SAN URI == spiffe://prod.corp/ns/payments/sa/checkout` plus `EKU: clientAuth`, rejecting a valid cert issued to `sa/reporting` by the same CA.",
       },
       {
         title: "OCSP Stapling, Privacy, and Revocation Reality",
@@ -493,6 +571,8 @@ def verify_webhook(
           "Client-initiated OCSP queries leak destinations to the CA, add handshake latency, and routinely soft-fail on timeout. OCSP stapling caches a signed CA response in the TLS handshake, while major public CAs (including Let's Encrypt in 2025) are retiring OCSP altogether in favor of CRLs and short-lived certificates.",
         keyMechanism:
           "Combine OCSP Must-Staple (where the issuing CA supports OCSP) or automated CRL distribution with short-lived certificates (24-72 hours via ACME or SPIRE) to eliminate soft-fail revocation windows.",
+        example:
+          "When an external OCSP responder times out after 2 seconds, clients soft-fail and trust a revoked cert; stapling a CA-signed OCSP response (or issuing 24-hour `step-ca`/ACME certs) eliminates that blind window.",
       },
       {
         title: "Internal PKI Hierarchy and EKU Isolation",
@@ -500,6 +580,8 @@ def verify_webhook(
           "Flat internal CAs where one root issues certs for both web servers, VPNs, and code signing turn any compromised leaf service into a broad impersonation risk.",
         keyMechanism:
           "Separate offline Root CAs from online Intermediate CAs scoped with Name Constraints (permitted DNS/URI suffixes) and strict Extended Key Usage (serverAuth vs. clientAuth vs. codeSigning).",
+        example:
+          "Scoping `dev-intermediate.crt` with X.509 `Name Constraints: permitted;DNS:.dev.internal` and `EKU: serverAuth` forces TLS clients to reject any leaf cert it tries to mint for `payments.prod.internal`.",
       },
     ],
     practicalExample: {
@@ -568,16 +650,22 @@ EOF
         title: "TLS 1.3 0-RTT Early Data Replay Hazard",
         detail:
           "TLS 1.3 0-RTT early data lacks replay protection at the transport layer. Never enable 0-RTT on state-changing HTTP methods (POST/PUT/DELETE) or authentication endpoints without an application-level single-use anti-replay token.",
+        example:
+          "An on-path attacker captures a `TLS 1.3` `0-RTT` `POST /v1/transfer?amount=500` packet and replays it three times, executing duplicate transfers before the full handshake completes.",
       },
       {
         title: "CA-Trust-Only mTLS Acts as Shared Secret",
         detail:
           "Checking only that a client certificate chains to your internal CA lets any service with an internal cert impersonate any other service. Always authorize against explicit SAN URI/DNS allowlists.",
+        example:
+          "Setting `ssl_verify_client on;` in Nginx without checking the client cert's SAN URI or `$ssl_client_s_dn` lets a compromised office printer cert signed by the corporate CA call `/internal/payouts`.",
       },
       {
         title: "Reverse Proxy Terminating mTLS Without Stripping Client Headers",
         detail:
           "If an edge proxy passes X-Client-Cert-DN or X-Forwarded-Client-Cert downstream without stripping incoming untrusted copies of that header, callers can spoof peer identities.",
+        example:
+          "Sending `curl -H 'X-Forwarded-Client-Cert: URI=spiffe://prod/sa/billing' https://edge.corp/pay` passes straight through a misconfigured ingress and impersonates `billing` to the upstream API.",
       },
     ],
     edgeCases: [
@@ -587,6 +675,8 @@ EOF
           "An upstream CA OCSP responder suffers an outage longer than the stapled response validity window (typically 4-7 days), causing MUST_STAPLE servers to fail closed for all clients.",
         mitigation:
           "Fetch and cache fresh OCSP staples aggressively (refresh at 50% lifetime with monitoring alerts), or migrate internal mTLS and ACME workloads to short-lived certificates (<= 24-48 hours) that eliminate OCSP runtime dependency.",
+        example:
+          "A CA's OCSP responder stays down for 5 days, the cached staple expires, and Envoy with `ocsp_staple_policy: MUST_STAPLE` aborts 100% of TLS handshakes until a fresh staple is fetched.",
       },
       {
         title: "SAN Wildcards and Proxy/CDN Intermediate Hijack",
@@ -594,6 +684,8 @@ EOF
           "An internal CA issues a certificate without Name Constraints, allowing a compromised team intermediate CA to mint a valid leaf certificate for *.corp.internal or production payment domains.",
         mitigation:
           "Apply X.509 Name Constraints (permittedSubtrees) on every Intermediate CA certificate and monitor Certificate Transparency (CT) logs for public domains.",
+        example:
+          "A compromised staging Intermediate CA lacking `Name Constraints` signs a valid leaf cert for `*.payments.corp`, which every service trusting the shared Root CA accepts without error.",
       },
       {
         title: "Client Certificate CRL/OCSP Check Skipped on Server Side",
@@ -601,6 +693,8 @@ EOF
           "A server verifies client certificate signatures and expiry during mTLS but never checks whether a terminated employee or stolen device certificate was revoked.",
         mitigation:
           "Feed automated CRL/OCSP updates from the internal CA to ingress proxies (Envoy `crl` / Nginx `ssl_crl`) or enforce short-lived workload certs (<= 1 hour) via SPIFFE/SPIRE.",
+        example:
+          "A departing engineer's client cert is revoked in `step-ca`, yet because Envoy omits `crl: /etc/certs/workload-ca.crl`, the stolen laptop cert keeps passing mTLS until natural expiry.",
       },
     ],
     detection: [
@@ -608,16 +702,22 @@ EOF
         source: "Reverse proxy / service mesh TLS telemetry",
         signal:
           "Alerts on TLS protocol versions below 1.3, mTLS SAN allowlist rejections, missing client certificates, or expired/un-stapled OCSP responses.",
+        example:
+          "Envoy TLS logs record `tls_version=\"TLSv1.2\"`, `downstream_transport_failure_reason=\"CERTIFICATE_VERIFY_FAILED:SAN_MISMATCH\"`, or `ocsp_staple_status=\"EXPIRED\"` on `payments_mtls_listener`.",
       },
       {
         source: "PKI / Certificate Transparency (CT) logs",
         signal:
           "Monitor public CT logs and internal CA issuance audit trails for unauthorized SANs, missing Name Constraints, or certificates exceeding maximum TTL policy.",
+        example:
+          "CertStream alert fires on a newly logged CT precertificate for `payments.example.com` issued by an unauthorized CA outside the domain's `CAA` record.",
       },
       {
         source: "Continuous TLS configuration scanner",
         signal:
           "Scheduled scans flagging weak cipher suites, stale CRL files on ingress proxies, or unstripped `X-Forwarded-Client-Cert` headers.",
+        example:
+          "Nightly `testssl.sh --json` scan flags `TLS_RSA_WITH_AES_256_CBC_SHA256` on port `443` and `crl_nextUpdate` stale by 36 hours on `ingress-eu-1`.",
       },
     ],
     handsOnPractice: {
@@ -649,6 +749,12 @@ EOF
       "Storing API keys and signing keys inside dedicated vaults/HSMs (never in Git, images, or plaintext env vars), segregating keys per environment, and rotating signing keys safely via JWKS kid overlap windows.",
     mentalModel:
       "A secret in source code, a container image layer, or a long-lived static environment variable has an uncontrolled blast radius: anyone with read access to logs, crash dumps, or CI artifacts owns the credential indefinitely. Moving root signing keys into non-exportable HSM/KMS hardware ensures private keys never enter application RAM, while dynamic vault leases and overlapping JWKS key IDs (kid) turn rotation from a risky outage into a routine background operation.",
+    instantExamples: {
+      small:
+        "Publishing `kid_2` in `/.well-known/jwks.json` 10 minutes before signing with it (past the 5-minute `Cache-Control` TTL) and keeping `kid_1` until old JWTs expire rotates signing keys with zero `401` errors.",
+      tricky:
+        "Signing a JWT with `{\"alg\":\"ES256\",\"jku\":\"https://evil.test/jwks.json\"}` tricks an unpinned verifier into fetching the attacker's public key and accepting forged admin tokens.",
+    },
     standards: [
       "OWASP ASVS 5.0 V13 / V11",
       "RFC 7517 (JWK / JWKS)",
@@ -662,6 +768,8 @@ EOF
           "Instead of downloading a PEM private key into an auth server's memory (where Heartbleed-style reads, heap dumps, or SSRF file reads expose it), the auth service calls KMS Sign or PKCS#11 inside an HSM.",
         keyMechanism:
           "The private key never leaves FIPS 140-3 validated hardware boundaries; IAM/policy logs capture every sign operation, and key compromise requires live API access rather than passive file exfiltration.",
+        example:
+          "Even if SSRF or a heap dump reads all Node.js process memory, an attacker cannot extract the `ES256` signing key because the service only holds `kmsKeyId` and invokes `kms:Sign` inside FIPS 140-3 HSM hardware.",
       },
       {
         title: "Dynamic Secrets and Ephemeral Leases",
@@ -669,6 +777,8 @@ EOF
           "Static database passwords shared across pods force manual rotation and shared blast radius. Secrets engines (HashiCorp Vault, AWS Secrets Manager) mint per-instance credentials with short TTLs tied to workload identity (OIDC/IAM/SPIFFE).",
         keyMechanism:
           "Every pod gets unique database credentials with automatic lease renewal and immediate revocation on pod termination or compromise.",
+        example:
+          "Vault's PostgreSQL engine mints `v-k8s-app-9f2a` with a 1-hour TTL for pod `billing-7c9d`; on compromise, `vault lease revoke` drops that exact DB role immediately without disrupting sibling pods.",
       },
       {
         title: "JWKS kid Rotation Overlap Windows",
@@ -676,6 +786,8 @@ EOF
           "Rotating a JWT signing key abruptly breaks every in-flight token issued seconds earlier unless verifiers still recognize the previous public key.",
         keyMechanism:
           "Zero-downtime JWKS rotation follows a 4-phase overlap: (1) publish new public key kid_2 alongside kid_1 in /.well-known/jwks.json and wait > cache TTL; (2) switch signer to sign new tokens with kid_2; (3) wait > max token TTL + clock skew; (4) retire kid_1.",
+        example:
+          "With `Cache-Control: max-age=300` and 15-minute JWTs: publish `kid_2` at `T+0`, switch active signing to `kid_2` at `T+10m`, and retire `kid_1` at `T+30m` so zero cached gateways or active users fail.",
       },
       {
         title: "Environment Segregation and Secret Zero Removal",
@@ -683,6 +795,8 @@ EOF
           "Sharing KMS keys, vault namespaces, or signing keys between staging and production lets a lower-trust staging compromise mint production tokens.",
         keyMechanism:
           "Isolate vaults, KMS key policies, and JWKS issuers strictly per environment, and authenticate workloads using platform OIDC/IAM attestation rather than static bootstrap tokens.",
+        example:
+          "A pod exchanges its Kubernetes projected OIDC JWT via `sts:AssumeRoleWithWebIdentity` for staging-only KMS permissions, so a staging compromise cannot call `kms:Sign` on the production IdP key.",
       },
     ],
     practicalExample: {
@@ -808,16 +922,22 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
         title: "JWKS Cache Stampede and Unbounded Unknown-kid Refetches",
         detail:
           "If verifiers immediately query the JWKS endpoint whenever an attacker sends a random unknown kid header, attackers can trigger a DoS against the IdP. Rate-limit out-of-band JWKS refreshes (e.g., max once per 30 seconds) and reject unknown kids cleanly.",
+        example:
+          "Flooding an API with 10,000 requests carrying random `kid: \"rand-<uuid>\"` headers without a 30-second refetch cooldown causes every gateway worker to hammer `/.well-known/jwks.json` and exhaust the IdP.",
       },
       {
         title: "Environment Variables Leak via Diagnostics and Child Processes",
         detail:
           "Putting vault tokens or long-lived API keys into process.env leaks them via /proc/<pid>/environ, crash reporters, and spawned subprocesses. Mount short-lived tmpfs files or pull credentials via in-memory SDKs with tight scopes.",
+        example:
+          "An LFI reading `/proc/self/environ` or an unhandled crash dump captures `VAULT_TOKEN=hvs.CAES...` exported in `process.env`, handing out full vault access outside the container.",
       },
       {
         title: "Inline JWK / jku Header Injection",
         detail:
           "Never allow a JWT verifier to trust an attacker-supplied jwk embedded in the token header or fetch an arbitrary jku URL. Always pin JWKS retrieval to a trusted, hardcoded issuer URL.",
+        example:
+          "Sending a JWT header with `\"jwk\": {\"kty\":\"EC\",\"crv\":\"P-256\",...}` generated by `jwt_tool` bypasses auth completely if the verifier trusts embedded keys instead of a hardcoded issuer JWKS URL.",
       },
     ],
     edgeCases: [
@@ -827,6 +947,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "An IdP sets Cache-Control: max-age=3600 on /.well-known/jwks.json, publishes kid_2, and immediately starts signing with kid_2 two minutes later; API gateways with stale cached JWKS reject valid user tokens with 401 for up to 58 minutes.",
         mitigation:
           "Enforce a strict invariant: pre-publish overlap_pre >= jwks_cache_ttl + cdn_propagation_delay, and post-rotation retention overlap_post >= max_token_ttl + max_clock_skew (plus throttled on-miss JWKS refresh).",
+        example:
+          "The CDN caches `/.well-known/jwks.json` with `max-age=3600`, yet ops promotes `kid_2` 2 minutes after publish, causing gateways to reject every newly minted `kid_2` JWT with HTTP `401` for 58 minutes.",
       },
       {
         title: "Emergency Key Compromise Revocation vs. Graceful Overlap",
@@ -834,6 +956,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "A signing key is suspected compromised, so retaining it in the 'retiring' JWKS window allows an attacker with the stolen key to keep minting tokens for 15-60 minutes.",
         mitigation:
           "Maintain an emergency break-glass rotation runbook that removes the compromised kid from JWKS immediately and flushes edge caches, trading brief re-login prompts for instant token invalidation.",
+        example:
+          "Leaving a leaked signing key `kid_1` in `retiring` status for a 60-minute grace window lets the attacker mint fresh `admin` tokens for a full hour; break-glass rotation purges `kid_1` and flushes CDN caches immediately.",
       },
       {
         title: "DER vs. Raw R||S Signature Encoding Mismatch",
@@ -841,6 +965,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "AWS KMS and Cloud HSM return ASN.1 DER-encoded ECDSA signatures (70-72 bytes), whereas RFC 7515 JWT ES256 requires fixed 64-byte raw (R || S); occasional 31-byte or 33-byte signed integers cause intermittent signature failures.",
         mitigation:
           "Use tested JOSE adapters (or explicit ASN.1 tag validation plus leading-zero strip/left-pad to 32 bytes per coordinate) and unit-test 1,000+ signatures to hit short/long R and S cases.",
+        example:
+          "About 1 in 256 `ECDSA_SHA_256` signatures from `kms:Sign` has a 31-byte `r` coordinate (and ~50% have a 33-byte leading `0x00` sign byte), so naive DER slicing fails JOSE `ES256` 64-byte `R||S` verification intermittently.",
       },
     ],
     detection: [
@@ -848,16 +974,22 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
         source: "Secret scanning / Git & CI pipeline logs",
         signal:
           "Pre-commit and CI scanners alert on committed PEM private keys, cloud tokens, or static vault credentials in commits, logs, and container image layers.",
+        example:
+          "Gitleaks CI step fails with `RuleID: private-key` on commit `a4c91f` matching `-----BEGIN EC PRIVATE KEY-----` inside `deploy/env.yaml`.",
       },
       {
         source: "Cloud KMS / HSM & Vault audit logs",
         signal:
           "Alerts on anomalous `Sign` call bursts, unexpected caller IAM principals, attempted key-export calls, or cross-environment key access.",
+        example:
+          "CloudTrail logs `eventName: \"Sign\"` on `prod-jwt-key` from `assumed-role/staging-ci` (cross-environment principal), or Vault logs HTTP `403` on `transit/export/signing-key/jwt`.",
       },
       {
         source: "API gateway / IdP verification telemetry",
         signal:
           "Spike in unknown-`kid` JWT rejections or excessive JWKS endpoint refetch rates indicating rotation cache-TTL mismatches or cache-stampede abuse.",
+        example:
+          "Gateway metrics spike on `jwt_verify_failed{reason=\"unknown_kid\",kid=\"key-2026-04\"}` (850/min) alongside `jwks_refetch_rate` jumping 40x above baseline.",
       },
     ],
     handsOnPractice: {
@@ -889,6 +1021,12 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
       "Discovering every RSA/ECC dependency across codebases and certificates (e.g., CycloneDX CBOM) and architecting systems so algorithms can be swapped via config/certificates without code rewrites.",
     mentalModel:
       "You cannot migrate algorithms you cannot locate. Most organizations do not know where RSA-2048 keys, SHA-1 hashes, TLS 1.2 listeners, or hardcoded key-size assumptions hide across binaries, vendor appliances, and certificates. A Cryptography Bill of Materials (CBOM) treats cryptographic primitives as trackable supply-chain dependencies, while cryptographic agility decouples application code from algorithm-specific formats and buffer sizes so deprecations like NIST IR 8547 (2030/2035) happen via configuration rather than emergency rewrites.",
+    instantExamples: {
+      small:
+        "Generating a CycloneDX 1.6 `CBOM` in CI flags `MD5` and `RSA-1024` across source and binaries, while an OPA gate fails the build before quantum-vulnerable primitives ship.",
+      tricky:
+        "A service's source code passes static `CBOM` scans cleanly, yet a vendored Go/C PDF dependency ships a statically linked OpenSSL 1.1.1 binary signing documents with `SHA-1` and `RSA-2048`.",
+    },
     standards: [
       "NIST IR 8547 (PQC Transition, Oct 2026)",
       "CycloneDX 1.6+ CBOM",
@@ -902,6 +1040,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "Static AST scanners catch crypto APIs in source code, while runtime/network scanners (TLS probes, eBPF/OpenSSL hooks, container filesystem scanners) uncover compiled C/Go/Rust binaries, HSM configs, and third-party vendor appliances.",
         keyMechanism:
           "CycloneDX CBOM extends standard SBOMs with cryptoProperties (algorithm, keySize, mode, padding, OID, executionEnvironment, and quantum-safety level) for automated policy gating.",
+        example:
+          "AST scanning finds `crypto.createHash(\"sha256\")` in TypeScript, while `cbomkit` binary inspection and live `testssl.sh` probes uncover an Nginx sidecar still serving `TLS 1.2` with `RSA-2048` certs.",
       },
       {
         title: "Prioritizing HNDL Exposure (Mosca's Theorem)",
@@ -909,6 +1049,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "If X (shelf-life confidentiality requirement of data) + Y (time to migrate systems) > Z (time until a cryptographically relevant quantum computer arrives), data captured today is already at risk from Harvest Now, Decrypt Later (HNDL).",
         keyMechanism:
           "Rank CBOM assets by data retention horizon and external exposure first: internet-facing key exchange and long-lived archives migrate before ephemeral internal signatures.",
+        example:
+          "Health records needing 15 years of confidentiality (`X=15`) on a platform taking 3 years to migrate (`Y=3`) already breach `X + Y > Z` if quantum decryption arrives within 18 years, so public TLS ingress migrates first.",
       },
       {
         title: "Decoupled Crypto Abstractions and Agility Anti-Patterns",
@@ -916,6 +1058,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "Hardcoding algorithm names ('RSA-2048'), fixed database column sizes (e.g., VARCHAR(512) for signatures), or raw key-byte parsing couples business logic to today's math.",
         keyMechanism:
           "Agile systems reference abstract key-purpose handles (e.g., 'session_kex', 'artifact_signing'), store versioned envelopes (alg_id + key_id + variable-length payload), and validate capability negotiation cleanly.",
+        example:
+          "Calling `signer.sign(\"artifact_signing\", payload)` and storing `{ algId, keyId, sigBytes }` in a `BYTEA` column swaps `ES256` (64 B) for `ML-DSA-65` (3,309 B) via config, whereas `VARCHAR(512)` crashes on rollout.",
       },
       {
         title: "NIST IR 8547 Transition Milestones (2030 / 2035)",
@@ -923,6 +1067,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "NIST IR 8547 (October 2026) establishes concrete phase-out dates: deprecating classical asymmetric algorithms (RSA, ECDSA, ECDH, DH) after 2030 and disallowing them after 2035 (with specific high-risk exemptions).",
         keyMechanism:
           "Embedding CBOM checks into CI/CD and vendor procurement today prevents new systems from launching with quantum-vulnerable algorithms whose lifetime extends past 2030.",
+        example:
+          "An OPA Rego gate rejects a new 10-year root CA provisioning `RSA-2048` in 2026 because its 2036 expiry crosses `NIST IR 8547`'s 2030 deprecation and 2035 disallowance cutoffs.",
       },
     ],
     practicalExample: {
@@ -1006,16 +1152,22 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
         title: "CBOM Blind Spots in Vendored and Compiled Dependencies",
         detail:
           "Source-only regex or AST scanners miss cryptographic algorithms compiled into Go/Rust dependencies, OpenSSL/BoringSSL shared libraries, or container tools like curl. Pair source scanning with binary symbol/OID inspection and live TLS scanning.",
+        example:
+          "Running Semgrep on Python source reports 100% `AES-256-GCM`, completely missing a vendored `libcrypto.so.1.1` wheel that still negotiates `TLS 1.2` `3DES`.",
       },
       {
         title: "Agility Complexity Can Introduce Downgrade Attacks",
         detail:
           "Making protocols overly agile via unauthenticated algorithm negotiation lets active attackers force endpoints down to the weakest supported cipher. Always pair agility with authenticated handshake negotiation and explicit minimum policy floors.",
+        example:
+          "An unauthenticated `X-Crypto-Alg` negotiation header lets a MITM rewrite `X25519MLKEM768` down to `RSA-1024` unless the handshake transcript is signed and legacy modes are removed.",
       },
       {
         title: "Database Column and Header Truncation",
         detail:
           "Legacy systems storing signatures in fixed VARCHAR(256) or 4 KB cookie/HTTP header slots silently fail when migrating from 64-byte ECDSA signatures to 2.4-4.6 KB ML-DSA signatures.",
+        example:
+          "Switching a signing service from 64-byte `ECDSA` to 3,309-byte `ML-DSA-65` triggers PostgreSQL `ERROR: value too long for type character varying(512)` and drops every signed invoice.",
       },
     ],
     edgeCases: [
@@ -1025,6 +1177,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "An API gateway or legacy Java/Go TLS library uses an allowlist of known X.509 OIDs or fixed signature buffer sizes, crashing or dropping connections when an internal CA issues a hybrid or ML-DSA certificate.",
         mitigation:
           "Test certificate parsing pipelines with synthetic ML-DSA and hybrid X.509 profiles in staging before rotating CAs, and upgrade TLS/crypto toolkits (OpenSSL 3.5+, BoringSSL, Go crypto/mlkem) early.",
+        example:
+          "A legacy Java gateway with a hardcoded OID allowlist throws `NoSuchAlgorithmException: 2.16.840.1.101.3.4.3.18` the moment an internal CA issues an `ML-DSA-65` leaf certificate.",
       },
       {
         title: "Third-Party SaaS/Vendor Libraries Bundling Stale Crypto",
@@ -1032,6 +1186,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "Your first-party code is quantum-ready, but a payment SDK or PDF signing dependency embeds an outdated OpenSSL 1.1.1 binary using RSA-1024 or SHA-1.",
         mitigation:
           "Require CycloneDX CBOMs in vendor security questionnaires, scan container layers with binary CBOM extractors, and isolate legacy dependencies behind updated TLS-terminating proxies.",
+        example:
+          "Container layer scanning uncovers a vendor payment SDK bundling a static OpenSSL 1.1.1 binary signing receipts with `SHA-1` even though the host app runs OpenSSL 3.5.",
       },
       {
         title: "Long-Lived Archives Encrypted Before PQC Migration",
@@ -1039,6 +1195,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "Backups encrypted years ago under classical RSA-2048 key wrapping sit in cold storage; even after upgrading live TLS, those archived DEKs remain vulnerable if RSA is ever broken.",
         mitigation:
           "Re-wrap long-retention archival DEKs using symmetric KEKs or PQC-capable KMS keys and prioritize re-encryption based on data classification and retention horizon.",
+        example:
+          "Upgrading live HTTPS to `X25519MLKEM768` leaves 2022 S3 Glacier backups whose DEKs were wrapped with `RSA-2048` exposed until those DEKs are re-wrapped under symmetric or PQC KMS keys.",
       },
     ],
     detection: [
@@ -1046,16 +1204,22 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
         source: "CI/CD CBOM & policy gate logs",
         signal:
           "Policy gate failure when generated CycloneDX 1.6 CBOMs introduce banned primitives (`MD5`, `SHA-1`, `RC4`, `RSA < 2048`) or quantum-vulnerable asymmetric keys on long-retention workloads.",
+        example:
+          "Conftest fails PR #412 with `FAIL - cbom.json - component \"cache-digest\" uses banned primitive MD5 (nist-ir-8547: disallowed)`.",
       },
       {
         source: "Container / binary SBOM-CBOM scanner",
         signal:
           "Inventory drift alert when vendored binaries or base images ship legacy crypto symbols/OIDs absent from source-level CBOM records.",
+        example:
+          "Binary CBOM diff flags `cryptoProperties.oid=\"1.2.840.113549.1.1.5\"` (`sha1WithRSAEncryption`) inside `/usr/local/lib/libvendor-pdf.so`, missing from the source CBOM.",
       },
       {
         source: "Network TLS / certificate telemetry",
         signal:
           "Passive handshake monitoring or scheduled scans flagging active endpoints still serving classical-only key exchange or deprecated signature algorithms past transition targets.",
+        example:
+          "Scheduled TLS inventory reports `api-legacy.corp:443` still negotiating `TLS 1.2` with classical `prime256v1` and an `RSA-2048` leaf cert expiring in 2032.",
       },
     ],
     handsOnPractice: {
@@ -1087,6 +1251,12 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
       "Defeating \"harvest now, decrypt later\" collection by deploying lattice-based ML-KEM (512/768/1024) in hybrid TLS 1.3 combinations (X25519MLKEM768, SecP384r1MLKEM1024 per RFC 10024) alongside classical ECDH.",
     mentalModel:
       "Shor's algorithm on a future cryptographically relevant quantum computer breaks RSA, ECDH, and DH retroactively if an adversary records encrypted handshakes today (Harvest Now, Decrypt Later). A hybrid Key Encapsulation Mechanism (KEM) combines a classical ECDH shared secret with a post-quantum ML-KEM shared secret through a key-derivation combiner: even if a mathematical breakthrough invalidates one component, the derived session key remains secure as long as the other holds.",
+    instantExamples: {
+      small:
+        "Setting `ssl_ecdh_curve X25519MLKEM768:X25519` in Nginx 1.27+/OpenSSL 3.5+ negotiates a hybrid `TLS 1.3` session in 1 RTT so recorded traffic stays unreadable even if Shor's algorithm later breaks `X25519`.",
+      tricky:
+        "Adding a 1,184-byte `ML-KEM-768` key share pushes the `TLS 1.3` `ClientHello` to ~1,700 bytes across two TCP segments, causing legacy DPI firewalls that only inspect packet #1 to silently drop or RST the handshake.",
+    },
     standards: [
       "FIPS 203 (ML-KEM)",
       "RFC 10024 / IETF Hybrid Key Exchange in TLS 1.3",
@@ -1100,6 +1270,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "Unlike ECDH where both sides exchange public shares and multiply scalars, ML-KEM (standardized in FIPS 203 from Kyber at 512/768/1024 parameter sets) is a Key Encapsulation Mechanism: the client sends an encapsulation key, and the server encapsulates a random shared secret into a ciphertext returned to the client.",
         keyMechanism:
           "ML-KEM-768 (NIST Category 3) uses a 1,184-byte public encapsulation key and a 1,088-byte ciphertext while executing in tens of microseconds.",
+        example:
+          "The client sends a 1,184-byte `ML-KEM-768` encapsulation key in `ClientHello`; the server runs `ML-KEM.Encaps()` in ~30 microseconds and returns a 1,088-byte ciphertext in `ServerHello` so both derive the same 32-byte secret.",
       },
       {
         title: "Hybrid TLS 1.3 Combiners (X25519MLKEM768)",
@@ -1107,6 +1279,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "Transitioning directly to standalone PQC creates risk if an unforeseen classical attack hits lattice assumptions. Hybrid named groups such as `X25519MLKEM768` (and `SecP256r1MLKEM768` / `SecP384r1MLKEM1024`) concatenate both key shares in TLS 1.3 `key_share` extensions.",
         keyMechanism:
           "Both shared secrets are concatenated and fed into the TLS 1.3 HKDF key schedule (e.g., `SS = SS_MLKEM768 || SS_X25519` for `X25519MLKEM768`, while `SecP*MLKEM*` groups place ECDH first), guaranteeing confidentiality if either component remains unbroken.",
+        example:
+          "In `X25519MLKEM768` (`0x11EC`), the `key_share` sends 1,216 bytes (`1,184B ML-KEM-768 || 32B X25519`) and TLS 1.3 feeds `SS_MLKEM768 || SS_X25519` into `HKDF-Extract`, keeping sessions confidential if either primitive survives.",
       },
       {
         title: "HQC as Code-Based Diversity Backup",
@@ -1114,6 +1288,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "Because ML-KEM and ML-DSA both rely on structured module lattices, a single lattice breakthrough could affect both key exchange and signatures. In March 2025, NIST selected Hamming Quasi-Cyclic (HQC) as a code-based KEM backup.",
         keyMechanism:
           "Tracking HQC alongside ML-KEM ensures organizations maintain non-lattice mathematical diversity in their crypto-agility roadmap.",
+        example:
+          "If a cryptanalytic breakthrough weakens module lattices (hitting both `ML-KEM` and `ML-DSA`), switching the KEM profile to NIST's code-based backup `HQC` preserves post-quantum confidentiality using error-correcting codes.",
       },
       {
         title: "ClientHello MTU Expansion and Middlebox Behavior",
@@ -1121,6 +1297,8 @@ function derEcdsaToJoseP256(der: Buffer): Buffer {
           "A classical X25519 key share is 32 bytes; adding ML-KEM-768 adds 1,184 bytes, pushing a typical TLS 1.3 ClientHello from ~500 bytes to ~1,700+ bytes across two TCP segments.",
         keyMechanism:
           "Stateful firewalls, legacy load balancers, or DPI boxes that assume a ClientHello always fits inside a single ~1,460-byte TCP MSS packet can drop or stall hybrid connections if not tested.",
+        example:
+          "A classical `X25519` `ClientHello` is ~512 bytes (one Ethernet frame), whereas an `X25519MLKEM768` `ClientHello` is ~1,720 bytes (crossing the 1,460-byte TCP MSS) and stalls legacy proxies that never reassemble fragmented handshakes.",
       },
     ],
     practicalExample: {
@@ -1176,16 +1354,22 @@ openssl s_client -connect api.example.internal:443 -tls1_3 \\
         title: "TLS 1.3 Key Exchange Is Quantum-Safe, Not Authentication",
         detail:
           "Deploying X25519MLKEM768 protects traffic confidentiality against Harvest Now, Decrypt Later, but server certificates may still use RSA/ECDSA signatures until ML-DSA PKI ecosystems mature. Signature authenticity only needs to hold at connection time rather than decades later.",
+        example:
+          "Negotiating `X25519MLKEM768` stops Harvest Now, Decrypt Later on recorded sessions even while the server certificate still uses `ECDSA P-256`, because a future quantum computer cannot retroactively spoof a past handshake.",
       },
       {
         title: "HelloRetryRequest (HRR) Latency Penalty",
         detail:
           "If a client predicts X25519 in its initial ClientHello key_share while the server strictly requires X25519MLKEM768, the server emits a HelloRetryRequest forcing an extra round trip and sending 1.2 KB again.",
+        example:
+          "When a client offers only an `X25519` `key_share` while the server mandates `X25519MLKEM768`, the server replies with `HelloRetryRequest`, adding a full extra RTT (~80 ms on WAN) and resending the ~1.7 KB `ClientHello`.",
       },
       {
         title: "FIPS 203 ML-KEM Input Validation Rules",
         detail:
           "FIPS 203 mandates strict encapsulation-key modulus checks and implicit rejection on invalid ciphertexts to stop Chosen-Ciphertext (IND-CCA2) oracle attacks. Never roll custom Kyber wrappers that skip modulus validation.",
+        example:
+          "Skipping the `FIPS 203` encapsulation-key modulus check (`coefficients < q = 3329`) or returning explicit decapsulation errors instead of implicit rejection creates an IND-CCA2 oracle that leaks the static decapsulation key.",
       },
     ],
     edgeCases: [
@@ -1195,6 +1379,8 @@ openssl s_client -connect api.example.internal:443 -tls1_3 \\
           "When Chrome, curl, or an SDK enables X25519MLKEM768, the ClientHello expands past 1,460 bytes into two TCP segments. Legacy firewalls, WAFs, or TLS inspection appliances expecting the entire ClientHello in packet #1 reset or hang the connection (TLS middlebox ossification).",
         mitigation:
           "Run canary rollouts across representative customer networks and corporate proxies before global enforcement, update middlebox firmware/WAF parsers to reassemble multi-segment TLS ClientHello records, and support client-side Happy Eyeballs/fallback telemetry.",
+        example:
+          "Enabling `X25519MLKEM768` in Chrome causes an outdated corporate TLS inspection appliance to emit `TCP RST` after parsing only the first 1,460 bytes of the two-segment `ClientHello`.",
       },
       {
         title: "UDP / QUIC Initial Packet Amplification Limits",
@@ -1202,6 +1388,8 @@ openssl s_client -connect api.example.internal:443 -tls1_3 \\
           "QUIC/HTTP/3 limits unvalidated server responses to 3x the size of the client's Initial datagram and faces strict path MTU limits (1,200 bytes), causing ML-KEM-768 ServerHello or certificate flights to split across multiple Initial/Handshake packets.",
         mitigation:
           "Ensure QUIC stacks pad Initial packets appropriately, support multi-packet CRYPTO frames in Handshake packets, and monitor QUIC handshake retry/drop metrics during PQC enablement.",
+        example:
+          "Over `HTTP/3` (`QUIC`), a 1,088-byte `ML-KEM-768` ciphertext plus certificate chain exceeds the 1,200-byte UDP MTU and stalls against the 3x amplification cap unless the client pads its Initial datagram and handles multi-packet `CRYPTO` frames.",
       },
       {
         title: "Outdated Kyber Draft Identifiers vs. Final FIPS 203",
@@ -1209,6 +1397,8 @@ openssl s_client -connect api.example.internal:443 -tls1_3 \\
           "Pre-2024 libraries negotiated draft `X25519Kyber768Draft00` (`0x6399`), which is wire-incompatible with finalized FIPS 203 `X25519MLKEM768` (`0x11EC`) due to domain-separation padding changes.",
         mitigation:
           "Upgrade clients and edges to finalized FIPS 203 / RFC 10024 codepoints (`0x11EC` for `X25519MLKEM768`) and retire draft Kyber groups.",
+        example:
+          "An older client advertising `X25519Kyber768Draft00` (`0x6399`) connects to an OpenSSL 3.5 edge configured only for finalized `X25519MLKEM768` (`0x11EC`), silently falling back to quantum-vulnerable classical `X25519`.",
       },
     ],
     detection: [
@@ -1216,16 +1406,22 @@ openssl s_client -connect api.example.internal:443 -tls1_3 \\
         source: "Edge TLS / CDN & ingress logs",
         signal:
           "Track TLS 1.3 negotiated named-group share; alert on unexpected drops in `X25519MLKEM768` negotiation or silent fallback to classical groups from PQC-capable clients.",
+        example:
+          "Ingress TLS telemetry logs `tls_group=\"X25519\"` on 35% of Chrome 131+ requests (which advertise `0x11EC`), alerting on silent hybrid fallback after an upstream proxy config push.",
       },
       {
         source: "Network / middlebox telemetry",
         signal:
           "Spike in TCP resets, handshake timeouts, or `HelloRetryRequest` rates correlated with >1,460-byte multi-segment `ClientHello` packets during canary rollout.",
+        example:
+          "Packet telemetry correlates a 12% jump in `TCP RST` and `tls_hrr_total` exclusively on flows where `clienthello_bytes > 1460` from one enterprise ASN during canary rollout.",
       },
       {
         source: "QUIC / HTTP/3 transport metrics",
         signal:
           "Elevated Initial packet retries, MTU black-holing, or handshake completion drops after enabling hybrid ML-KEM groups on UDP listeners.",
+        example:
+          "Edge `HTTP/3` metrics flag `quic_handshake_timeout_rate` jumping from 0.2% to 4.8% alongside `initial_packet_retransmits` right after enabling `X25519MLKEM768` on UDP `443`.",
       },
     ],
     handsOnPractice: {
@@ -1257,6 +1453,12 @@ openssl s_client -connect api.example.internal:443 -tls1_3 \\
       "Replacing quantum-vulnerable RSA/ECDSA signatures with lattice-based ML-DSA (for general certificates/signing) and stateless hash-based SLH-DSA (as an independent mathematical hedge for long-lived firmware and root anchors).",
     mentalModel:
       "Unlike encryption, signature forgery cannot be exploited retroactively against past handshakes, yet long-lived trust anchors - root CAs, hardware firmware roots of trust, and SBOM/code-signing pipelines - have multi-decade lifetimes that overlap quantum threat timelines. FIPS 204 (ML-DSA) delivers fast, compact-enough lattice signatures for everyday PKI and API signing, while FIPS 205 (SLH-DSA) provides a conservative hash-only mathematical fallback immune to any future lattice cryptanalysis.",
+    instantExamples: {
+      small:
+        "Use `SLH-DSA-SHA2-128s` (32-byte public key, hash-only math) in hardware eFuses for 15-year firmware roots, and `ML-DSA-65` (sub-ms signing) for online X.509 CAs and CI artifact signatures.",
+      tricky:
+        "Putting even the smallest `ML-DSA-44` signature (2,420 bytes -> ~3,227 base64url chars) inside a browser cookie pushes the JWT past the 4,096-byte cookie limit, causing browsers to silently drop the session.",
+    },
     standards: [
       "FIPS 204 (ML-DSA)",
       "FIPS 205 (SLH-DSA)",
@@ -1270,6 +1472,8 @@ openssl s_client -connect api.example.internal:443 -tls1_3 \\
           "Derived from CRYSTALS-Dilithium, ML-DSA comes in ML-DSA-44 (Cat 2), ML-DSA-65 (Cat 3), and ML-DSA-87 (Cat 5). It signs and verifies in sub-millisecond software time, making it the primary replacement for RSA and ECDSA in X.509 leaf/intermediate CAs and artifact signing.",
         keyMechanism:
           "ML-DSA-65 produces a 1,952-byte public key and a 3,309-byte signature - roughly 50x larger than ECDSA P-256 (64 bytes) - requiring protocol size budgeting.",
+        example:
+          "Signing a release manifest with `ML-DSA-65` takes ~0.3 ms on a laptop CPU, yet its 1,952-byte public key and 3,309-byte signature are ~50x larger than 64-byte `ECDSA P-256`.",
       },
       {
         title: "FIPS 205 SLH-DSA (Stateless Hash-Based Signatures)",
@@ -1277,6 +1481,8 @@ openssl s_client -connect api.example.internal:443 -tls1_3 \\
           "Derived from SPHINCS+, SLH-DSA bases security solely on collision/preimage resistance of SHA-2 or SHAKE256 with zero lattice or number-theoretic assumptions, and unlike LMS/XMSS requires no mutable signature state counter.",
         keyMechanism:
           "SLH-DSA parameter sets trade size for speed ('s' small vs. 'f' fast): e.g., SLH-DSA-SHA2-128s yields 7,856-byte signatures (slow signing) whereas 128f yields 17,088-byte signatures (faster signing), making SLH-DSA ideal for offline root CAs and firmware verification.",
+        example:
+          "An offline root CA signs a quarterly CRL with `SLH-DSA-SHA2-128s` (32-byte public key, 7,856-byte signature, ~500 ms sign time), anchoring trust purely in `SHA-256` with zero lattice exposure.",
       },
       {
         title: "Pure vs. HashML-DSA / Pre-Hash Modes",
@@ -1284,6 +1490,8 @@ openssl s_client -connect api.example.internal:443 -tls1_3 \\
           "FIPS 204 and FIPS 205 default to Pure mode (signing the raw message with domain separation) and also define HashML-DSA / HashSLH-DSA (pre-hashing large streams before signing).",
         keyMechanism:
           "Use Pure mode for small payloads/certificates and Pre-Hash mode (with explicit context strings) for large firmware binaries or HSMs with small payload buffers, never mixing modes across signers and verifiers.",
+        example:
+          "Signing a 1.5 GB firmware image with `HashML-DSA-65` (`SHA-512` pre-hash + `ctx=\"fw-v1\"`) lets a memory-bounded HSM sign a 64-byte digest, while verifying it under Pure `ML-DSA-65` fails because domain prefixes differ.",
       },
       {
         title: "Stateful Hash-Based Signatures (LMS / XMSS) Caution",
@@ -1291,6 +1499,8 @@ openssl s_client -connect api.example.internal:443 -tls1_3 \\
           "NIST SP 800-208 stateful schemes (LMS, XMSS) offer much smaller signatures (~2.5 KB) and very fast verification, which is why CNSA 2.0 permits them for firmware, but reusing a one-time-signature leaf index once destroys the private key.",
         keyMechanism:
           "Unless hardware monotonic counters inside a dedicated HSM/secure element guarantee zero state rollback across backups and VM clones, prefer stateless SLH-DSA or ML-DSA.",
+        example:
+          "Cloning an `XMSS` signing VM restores leaf index `#42` and signs two different binaries with the same Winternitz one-time key, leaking enough secret hash chains to forge arbitrary future firmware signatures.",
       },
     ],
     practicalExample: {
@@ -1385,16 +1595,22 @@ def select_profile(use_case: UseCase, max_sig_bytes: int) -> SignatureProfile:
         title: "X.509 Certificate Chain Bloat in TLS Handshakes",
         detail:
           "A 3-certificate ML-DSA-65 chain (leaf + intermediate + CA) plus handshake signatures adds ~15-20 KB to the TLS ServerHello flight, increasing initial congestion window round-trips on lossy mobile links. Keep chains shallow (2 certs sent) and omit root certs from the wire.",
+        example:
+          "Sending a 3-cert `ML-DSA-65` chain plus handshake signature (~18 KB) overflows the ~14 KB TCP initial congestion window (`IW10`), adding an extra round trip on lossy mobile links unless the root cert is omitted.",
       },
       {
         title: "4 KB Cookie Limits Break PQC JWTs",
         detail:
           "Even the smallest ML-DSA-44 signature (2,420 bytes) base64url-encodes to ~3,227 characters, leaving little room for claims inside a 4,096-byte browser cookie. Store opaque session IDs in browser cookies and keep PQC JWTs for backend-to-backend Authorization headers.",
+        example:
+          "A JWT holding 1 KB of OIDC claims plus a base64url `ML-DSA-44` signature (~3,227 chars) totals ~4.6 KB, so Chrome silently drops the `Set-Cookie` header and traps users in a login loop.",
       },
       {
         title: "Deterministic vs. Hedged Signing Side Channels",
         detail:
           "FIPS 204 supports both hedged (randomized) and deterministic signing. Hedged mode (mixing fresh OS CSPRNG entropy into signing) is the recommended default to harden implementations against fault injection and power/timing side-channel attacks.",
+        example:
+          "Running `ML-DSA` in deterministic mode on an embedded MCU lets an attacker inject a voltage glitch across two identical signatures to extract secret lattice vectors; hedged mode mixes 32 bytes of fresh OS entropy per sign.",
       },
     ],
     edgeCases: [
@@ -1404,6 +1620,8 @@ def select_profile(use_case: UseCase, max_sig_bytes: int) -> SignatureProfile:
           "A developer deploys SLH-DSA-SHA2-128s for live ACME/short-lived certificate issuance; signing takes tens to hundreds of milliseconds per call on CPU, exhausting worker pools under load.",
         mitigation:
           "Reserve SLH-DSA ('s' or 'f') for offline roots, firmware releases, and rare root-key ceremonies; use ML-DSA-65 for online certificate authorities and high-throughput signing.",
+        example:
+          "Issuing short-lived mTLS leaf certs online with `SLH-DSA-SHA2-128s` (~400 ms CPU per sign) caps an 8-core CA at ~20 certs/sec, causing a burst of pod restarts to queue up and time out.",
       },
       {
         title: "Context String Collision Between Protocols",
@@ -1411,6 +1629,8 @@ def select_profile(use_case: UseCase, max_sig_bytes: int) -> SignatureProfile:
           "The same ML-DSA key signs both software manifests and administrative API approvals without domain-separation context strings, allowing cross-protocol signature replay if message formats overlap.",
         mitigation:
           "Always supply explicit FIPS 204/205 context strings (ctx <= 255 bytes, e.g., b'corp-firmware-v1' vs. b'corp-release-attestation-v1') so signatures are cryptographically bound to one domain.",
+        example:
+          "Reusing one `ML-DSA-65` key without `ctx` lets a signed JSON release blob replay as an admin approval payload across services; binding `ctx=b\"release-v1\"` vs. `ctx=b\"approval-v1\"` isolates them.",
       },
       {
         title: "Proxy Header Size Limits Rejecting ML-DSA Bearer Tokens",
@@ -1418,6 +1638,8 @@ def select_profile(use_case: UseCase, max_sig_bytes: int) -> SignatureProfile:
           "An Nginx or Envoy ingress enforces a default 4 KB or 8 KB `large_client_header_buffers` limit; adding an `ML-DSA-65` or `ML-DSA-87` (4,627-byte) token alongside cookies triggers HTTP `400`/`431` Request Header Fields Too Large.",
         mitigation:
           "Benchmark total `Authorization` header + cookie budgets in staging, prefer opaque reference tokens at the browser edge, and tune proxy header buffer limits before enabling PQC JWTs.",
+        example:
+          "An `ML-DSA-87` signature (4,627 bytes -> ~6,170 base64url chars) in `Authorization: Bearer ...` plus 2.5 KB of cookies exceeds Nginx's default 8 KB `large_client_header_buffers` limit and returns HTTP `431`.",
       },
     ],
     detection: [
@@ -1425,16 +1647,22 @@ def select_profile(use_case: UseCase, max_sig_bytes: int) -> SignatureProfile:
         source: "Ingress / reverse proxy error logs",
         signal:
           "Spike in HTTP `400`/`431` (`Request Header Fields Too Large`) responses or truncated cookie errors after deploying ML-DSA tokens or large PQC certificate chains.",
+        example:
+          "Nginx logs `client sent too large header line` with HTTP `400`/`431` on `/api/v2/*` immediately after switching service JWTs from `ES256` to `ML-DSA-65`.",
       },
       {
         source: "CA / HSM signing audit logs",
         signal:
           "Alerts on missing or mismatched FIPS 204/205 context strings (`ctx`), unexpected Pure vs. Pre-Hash mode switches, or SLH-DSA signing latency spikes saturating online workers.",
+        example:
+          "HSM audit logs record `alg=\"SLH-DSA-SHA2-128s\" latency_ms=480 queue_depth=140` on an online CA or `verify_failed reason=\"ctx_mismatch\" expected=\"corp-firmware-root-v1\"`.",
       },
       {
         source: "Firmware / artifact verification telemetry",
         signal:
           "Signature verification failures at boot or deployment gates, or policy drift alerts when long-lived trust anchors still enroll classical RSA/ECDSA keys past NIST IR 8547 milestones.",
+        example:
+          "Secure-boot telemetry emits `image_sig_verify_failed alg=\"ML-DSA-65\"` or CBOM policy flags `root_ca_alg=\"RSA-2048\" notAfter=\"2038-01-01\"` violating `NIST IR 8547`.",
       },
     ],
     handsOnPractice: {

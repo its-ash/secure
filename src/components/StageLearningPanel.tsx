@@ -51,6 +51,36 @@ export function StageLearningPanel({ stageId }: { stageId: number }) {
         </p>
       </div>
 
+      <div className="space-y-3">
+        <h3 className="font-mono text-xs font-bold tracking-wider text-accent uppercase">
+          <span aria-hidden="true">&gt;</span> instant examples (small &amp; tricky)
+        </h3>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {guide.instantExamples.map((item) => (
+            <div
+              key={item.label}
+              className={`rounded-card border bg-code p-4 space-y-2 ${
+                item.kind === "tricky" ? "border-warn/35" : "border-accent/30"
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`badge font-mono uppercase ${
+                    item.kind === "tricky" ? "tone-warn" : "tone-accent"
+                  }`}
+                >
+                  {item.kind === "tricky" ? "tricky" : "small"}
+                </span>
+                <p className="font-mono text-xs font-bold text-cream">{item.label}</p>
+              </div>
+              <p className="text-sm leading-relaxed text-cream">
+                <ProseText text={item.example} />
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {COLUMNS.map((column) => {
           const Icon = column.icon;
@@ -79,11 +109,17 @@ export function StageLearningPanel({ stageId }: { stageId: number }) {
         })}
       </div>
 
-      <div className="rounded-card border border-warn/30 border-l-2 border-l-warn bg-warn-soft/40 p-5">
+      <div className="rounded-card border border-warn/30 border-l-2 border-l-warn bg-warn-soft/40 p-5 space-y-2.5">
         <span className="badge tone-warn">common misconception</span>
-        <p className="mt-2 display-heading text-lg text-cream">{guide.misconception.title}</p>
-        <p className="mt-1.5 max-w-[68ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
+        <p className="display-heading text-lg text-cream">{guide.misconception.title}</p>
+        <p className="max-w-[68ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
           <ProseText text={guide.misconception.detail} />
+        </p>
+        <p className="rounded-control border border-border-subtle bg-code px-3.5 py-2.5 text-sm leading-relaxed text-cream">
+          <span className="mr-2 font-mono text-[11px] font-bold tracking-wider text-warn uppercase">
+            ex:
+          </span>
+          <ProseText text={guide.misconception.example} />
         </p>
       </div>
 
@@ -105,6 +141,12 @@ export function StageLearningPanel({ stageId }: { stageId: number }) {
                 </div>
                 <p className="text-sm leading-relaxed text-foreground">
                   <ProseText text={incident.whatHappened} />
+                </p>
+                <p className="rounded-control border border-border-subtle bg-code px-3.5 py-2.5 text-xs leading-relaxed text-cream">
+                  <span className="mr-2 font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
+                    trigger:
+                  </span>
+                  <ProseText text={incident.example} />
                 </p>
                 <div className="space-y-2 border-t border-border-subtle pt-3">
                   <p className="text-sm leading-relaxed text-muted-foreground">

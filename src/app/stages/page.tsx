@@ -8,9 +8,9 @@ import { StagePlaybookIndex } from "@/components/StagePlaybookIndex";
 import { ProseText } from "@/components/ProseText";
 
 export const metadata: Metadata = {
-  title: "All 9 Curriculum Stages",
+  title: `All ${TOTAL_STAGES} Curriculum Stages`,
   description:
-    "Browse all 9 progressive cybersecurity learning stages from classic Web/API security to Modern AI, Agentic, and MCP defense.",
+    `Browse all ${TOTAL_STAGES} progressive cybersecurity learning stages from classic Web/API security to Modern AI, Agentic, MCP defense, and Adversary Tradecraft.`,
 };
 
 const pad = (n: number) => String(n).padStart(3, "0");
@@ -103,13 +103,45 @@ export default function StagesIndexPage() {
                     </p>
 
                     {guide && (
-                      <div className="rounded-card border border-border-subtle bg-code px-4 py-3">
-                        <p className="font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
-                          <span className="text-muted-foreground">~$</span> cat threat.txt
-                        </p>
-                        <p className="mt-1 max-w-[68ch] text-sm leading-relaxed text-cream">
-                          <ProseText text={guide.threatInOneLine} />
-                        </p>
+                      <div className="space-y-3">
+                        <div className="rounded-card border border-border-subtle bg-code px-4 py-3">
+                          <p className="font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
+                            <span className="text-muted-foreground">~$</span> cat threat.txt
+                          </p>
+                          <p className="mt-1 max-w-[68ch] text-sm leading-relaxed text-cream">
+                            <ProseText text={guide.threatInOneLine} />
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                          {[
+                            guide.instantExamples.find((ex) => ex.kind === "small"),
+                            guide.instantExamples.find((ex) => ex.kind === "tricky"),
+                          ]
+                            .filter((ex): ex is NonNullable<typeof ex> => Boolean(ex))
+                            .map((ex) => (
+                              <div
+                                key={ex.label}
+                                className={`rounded-control border bg-code px-3.5 py-2.5 space-y-1 ${
+                                  ex.kind === "tricky" ? "border-warn/35" : "border-accent/30"
+                                }`}
+                              >
+                                <p className="flex items-center gap-2 font-mono text-[11px] font-bold">
+                                  <span
+                                    className={
+                                      ex.kind === "tricky" ? "text-warn uppercase" : "text-accent uppercase"
+                                    }
+                                  >
+                                    {ex.kind === "tricky" ? "! tricky" : "> small"}
+                                  </span>
+                                  <span className="truncate text-cream-dim">{ex.label}</span>
+                                </p>
+                                <p className="text-xs leading-relaxed text-cream">
+                                  <ProseText text={ex.example} />
+                                </p>
+                              </div>
+                            ))}
+                        </div>
                       </div>
                     )}
 

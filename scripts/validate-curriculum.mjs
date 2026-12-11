@@ -35,7 +35,7 @@ if (textErrors.length > 0) {
   process.exit(1);
 }
 
-const { STAGES } = await import("../src/data/stages-meta.ts");
+const { STAGES, ROADMAP_PHASES } = await import("../src/data/stages-meta.ts");
 const { stage1aTechniques } = await import("../src/data/stages/stage-1a.ts");
 const { stage1bTechniques } = await import("../src/data/stages/stage-1b.ts");
 const { stage2Techniques } = await import("../src/data/stages/stage-2.ts");
@@ -102,6 +102,18 @@ if (STAGES.length !== 10) {
   schemaErrors.push(`Expected 10 stages, got ${STAGES.length}`);
 }
 
+for (const stage of STAGES) {
+  if (isBlank(stage.quickExample)) {
+    schemaErrors.push(`Stage ${stage.id} is missing quickExample`);
+  }
+}
+
+for (const phase of ROADMAP_PHASES) {
+  if (isBlank(phase.quickExample)) {
+    schemaErrors.push(`Roadmap phase "${phase.id}" is missing quickExample`);
+  }
+}
+
 const MAX_ID = ALL_TECHNIQUES.length;
 
 if (ALL_TECHNIQUES.length < 1) {
@@ -152,16 +164,28 @@ TECHNIQUES.forEach((t) => {
       if (isBlank(snippet[field])) schemaErrors.push(`#${t.id} ${key} missing ${field}`);
     }
   }
+  if (isBlank(t.instantExamples?.small) || isBlank(t.instantExamples?.tricky)) {
+    schemaErrors.push(`#${t.id} missing instantExamples (small/tricky)`);
+  }
+  for (const s of t.subtopics ?? []) {
+    if (isBlank(s.title) || isBlank(s.explanation) || isBlank(s.keyMechanism) || isBlank(s.example)) {
+      schemaErrors.push(`#${t.id} subtopic "${s.title || "(untitled)"}" missing fields/example`);
+    }
+  }
   for (const d of t.detection ?? []) {
-    if (isBlank(d.source) || isBlank(d.signal)) schemaErrors.push(`#${t.id} has an empty detection entry`);
+    if (isBlank(d.source) || isBlank(d.signal) || isBlank(d.example)) {
+      schemaErrors.push(`#${t.id} detection "${d.source || "(unnamed)"}" missing signal/example`);
+    }
   }
   for (const e of t.edgeCases ?? []) {
-    if (isBlank(e.title) || isBlank(e.scenario) || isBlank(e.mitigation)) {
-      schemaErrors.push(`#${t.id} has an incomplete edge case`);
+    if (isBlank(e.title) || isBlank(e.scenario) || isBlank(e.mitigation) || isBlank(e.example)) {
+      schemaErrors.push(`#${t.id} edge case "${e.title || "(untitled)"}" missing fields/example`);
     }
   }
   for (const c of t.caveats ?? []) {
-    if (isBlank(c.title) || isBlank(c.detail)) schemaErrors.push(`#${t.id} has an incomplete caveat`);
+    if (isBlank(c.title) || isBlank(c.detail) || isBlank(c.example)) {
+      schemaErrors.push(`#${t.id} caveat "${c.title || "(untitled)"}" missing fields/example`);
+    }
   }
   for (const relId of t.relatedIds) {
     if (relId < 1 || relId > MAX_ID || relId === t.id) {
@@ -193,13 +217,13 @@ if (ROLE_GUIDE.length !== 3) {
   learningErrors.push(`ROLE_GUIDE has ${ROLE_GUIDE.length} roles (expected 3)`);
 }
 for (const part of [...PLAYBOOK_ANATOMY, ...STUDY_LOOP]) {
-  if (isBlank(part.title) || isBlank(part.detail)) {
-    learningErrors.push(`Incomplete learning entry: ${part.title || "(untitled)"}`);
+  if (isBlank(part.title) || isBlank(part.detail) || isBlank(part.example)) {
+    learningErrors.push(`Incomplete learning entry (or missing example): ${part.title || "(untitled)"}`);
   }
 }
 for (const role of ROLE_GUIDE) {
-  if (isBlank(role.role) || isBlank(role.meaning) || isBlank(role.useItFor)) {
-    learningErrors.push(`Incomplete role guide entry: ${role.role || "(unnamed)"}`);
+  if (isBlank(role.role) || isBlank(role.meaning) || isBlank(role.useItFor) || isBlank(role.example)) {
+    learningErrors.push(`Incomplete role guide entry (or missing example): ${role.role || "(unnamed)"}`);
   }
 }
 
@@ -223,8 +247,22 @@ for (const guide of STAGE_GUIDES) {
   if (isBlank(guide.threatInOneLine)) {
     learningErrors.push(`Stage ${guide.stageId} is missing threatInOneLine`);
   }
-  if (isBlank(guide.misconception?.title) || isBlank(guide.misconception?.detail)) {
-    learningErrors.push(`Stage ${guide.stageId} has an incomplete misconception`);
+  if (!Array.isArray(guide.instantExamples) || guide.instantExamples.length < 4) {
+    learningErrors.push(`Stage ${guide.stageId} needs at least 4 instantExamples`);
+  } else {
+    const hasSmall = guide.instantExamples.some((ex) => ex.kind === "small");
+    const hasTricky = guide.instantExamples.some((ex) => ex.kind === "tricky");
+    if (!hasSmall || !hasTricky) {
+      learningErrors.push(`Stage ${guide.stageId} instantExamples must include both "small" and "tricky" kinds`);
+    }
+    for (const ex of guide.instantExamples) {
+      if (isBlank(ex.label) || isBlank(ex.example) || (ex.kind !== "small" && ex.kind !== "tricky")) {
+        learningErrors.push(`Stage ${guide.stageId} has an incomplete instantExample`);
+      }
+    }
+  }
+  if (isBlank(guide.misconception?.title) || isBlank(guide.misconception?.detail) || isBlank(guide.misconception?.example)) {
+    learningErrors.push(`Stage ${guide.stageId} has an incomplete misconception (or missing example)`);
   }
 }
 for (const id of stageIds) {
@@ -243,7 +281,7 @@ for (const incident of REAL_WORLD_CASES) {
   if (!Number.isInteger(incident.year) || incident.year < 1990 || incident.year > 2030) {
     learningErrors.push(`Case "${incident.id}" has an implausible year: ${incident.year}`);
   }
-  for (const field of ["title", "whatHappened", "rootCause", "lesson"]) {
+  for (const field of ["title", "whatHappened", "rootCause", "lesson", "example"]) {
     if (isBlank(incident[field])) {
       learningErrors.push(`Case "${incident.id}" is missing ${field}`);
     }

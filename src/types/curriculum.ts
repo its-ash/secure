@@ -1,10 +1,16 @@
 export type TechniqueType = "Offensive" | "Defensive" | "Both";
 export type Difficulty = "Foundation" | "Intermediate" | "Advanced" | "Expert";
 
+export interface InstantExamples {
+  small: string;
+  tricky: string;
+}
+
 export interface Subtopic {
   title: string;
   explanation: string;
   keyMechanism: string;
+  example: string;
 }
 
 export interface CodeSnippet {
@@ -25,17 +31,20 @@ export interface PracticalExample {
 export interface Caveat {
   title: string;
   detail: string;
+  example: string;
 }
 
 export interface EdgeCase {
   title: string;
   scenario: string;
   mitigation: string;
+  example: string;
 }
 
 export interface DetectionSignal {
   source: string;
   signal: string;
+  example: string;
 }
 
 export interface HandsOnPractice {
@@ -53,6 +62,7 @@ export interface Technique {
   difficulty: Difficulty;
   summary: string;
   mentalModel: string;
+  instantExamples: InstantExamples;
   standards: string[];
   subtopics: Subtopic[];
   practicalExample: PracticalExample;
@@ -70,6 +80,7 @@ export interface Stage {
   title: string;
   overview: string;
   contextNote: string;
+  quickExample: string;
   techniqueRange: [number, number];
   keyFrameworks: string[];
 }
@@ -80,6 +91,7 @@ export interface RoadmapPhase {
   title: string;
   stageIds: number[];
   summary: string;
+  quickExample: string;
   goals: string[];
   freeLabs: Array<{ name: string; focus: string }>;
   milestoneDeliverable: string;
@@ -93,6 +105,7 @@ export interface CatalogItem {
   type: TechniqueType;
   difficulty: Difficulty;
   summary: string;
+  quickExample: string;
   standards: string[];
   tools: string[];
   subtopicTitles: string[];
